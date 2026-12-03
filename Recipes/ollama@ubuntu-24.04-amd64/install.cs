@@ -1,9 +1,30 @@
 return await ScriptHost.Run(args, new OllamaScript());
 
-/// <summary>Installs Ollama and runs it as a service only this computer can reach.</summary>
+/// <summary>Installs Ollama, runs it as a service only this computer can reach and adds the control panel app.</summary>
 internal sealed class OllamaScript : IInstallScript
 {
     private static readonly string dropInFolder = "/etc/systemd/system/ollama.service.d";
+
+    private static readonly string panelRoot = "/opt/ollama-control-panel";
+
+    private static readonly string panel = Path.Combine(panelRoot, "OllamaControl");
+
+    private static readonly string panelIcon = Path.Combine(panelRoot, "ollama-control-panel.svg");
+
+    private static readonly string panelEntry = "/usr/share/applications/ollama-control-panel.desktop";
+
+    private static readonly string panelEntryText = $"""
+[Desktop Entry]
+Type=Application
+Name=Ollama Control Panel
+Comment=Manage the Ollama service, its models and its settings
+Exec={panel}
+Icon={panelIcon}
+Terminal=false
+Categories=Development;
+Keywords=ollama;models;ai;llm;
+StartupWMClass=OllamaControl
+""" + "\n";
 
     private static readonly string unit = """
 [Unit]
@@ -40,6 +61,7 @@ ExecStartPre=-/bin/sh -c 'lspci -nn 2>/dev/null | grep -qi "[[]10de:" && for i i
     {
         string payload = context.Payload ?? throw new InvalidOperationException("an install needs the payload");
         await context.Apt.InstallRecorded(Path.Combine(payload, "debs"), context.Records, cancellation);
+        await InstallPanel(context, Path.Combine(payload, "control-panel"), cancellation);
 
         string archive = Directory.EnumerateFiles(payload, "ollama-*-linux-amd64.tar.zst").First();
         string bundled = context.Decisions.VersionIn(Path.GetFileName(archive)) ?? throw new InvalidOperationException("the archive name has no version");
@@ -85,6 +107,7 @@ ExecStartPre=-/bin/sh -c 'lspci -nn 2>/dev/null | grep -qi "[[]10de:" && for i i
     /// <inheritdoc />
     public async Task Uninstall(ScriptContext context, CancellationToken cancellation = default)
     {
+        await UninstallPanel(context, cancellation);
         await context.Systemd.Control("disable --now", "ollama", cancellation);
         context.Files.Remove("/etc/systemd/system/ollama.service");
         context.Files.Remove(Path.Combine(dropInFolder, "zz-bundler.conf"));
@@ -112,5 +135,62 @@ ExecStartPre=-/bin/sh -c 'lspci -nn 2>/dev/null | grep -qi "[[]10de:" && for i i
         }
 
         await context.Apt.RemoveAdded(context.Records, cancellation);
+    }
+
+    private async Task InstallPanel(ScriptContext context, string source, CancellationToken cancellation = default)
+    {
+        // The window aborts on its first start without a font cache.
+        await context.Commands.Run(new() { FileName = "fc-cache", Arguments = ["-s"], Check = false }, cancellation);
+        string bundled = (await File.ReadAllTextAsync(Path.Combine(source, "version.txt"), cancellation)).Trim();
+        context.Output.Step($"Ollama Control Panel {bundled}");
+        string versionFile = Path.Combine(panelRoot, "version.txt");
+        string? have = File.Exists(versionFile) ? (await File.ReadAllTextAsync(versionFile, cancellation)).Trim() : null;
+        if (!context.Decisions.Install("Ollama Control Panel", have, bundled))
+        {
+            return;
+        }
+
+        Place(Path.Combine(source, "OllamaControl"), panel, executable: true);
+        foreach (string name in new[] { "LICENSE", "THIRD-PARTY-NOTICES.txt", "ollama-control-panel.svg", "version.txt" })
+        {
+            Place(Path.Combine(source, name), Path.Combine(panelRoot, name), executable: false);
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(panelEntry)!);
+        await File.WriteAllTextAsync(panelEntry, panelEntryText, cancellation);
+        File.SetUnixFileMode(panelEntry, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        await context.Commands.Run(new() { FileName = "update-desktop-database", Arguments = ["/usr/share/applications"], Check = false }, cancellation);
+        context.Records.MarkOwned("control-panel");
+        context.Output.Info($"app {panel}, app finder entry {panelEntry}");
+    }
+
+    private async Task UninstallPanel(ScriptContext context, CancellationToken cancellation = default)
+    {
+        if (context.Records.IsOwned("control-panel"))
+        {
+            context.Files.Remove(panelEntry);
+            context.Files.RemoveTree(panelRoot);
+            await context.Commands.Run(new() { FileName = "update-desktop-database", Arguments = ["/usr/share/applications"], Check = false }, cancellation);
+        }
+        else if (File.Exists(panel))
+        {
+            context.Output.Info("Ollama Control Panel was already on this computer and was not installed by this bundle, so it is left in place");
+        }
+
+        string settings = Path.Combine(dropInFolder, "zz-ollama-control-panel.conf");
+        if (File.Exists(settings))
+        {
+            context.Output.Warn($"the service settings made in Ollama Control Panel are still in {settings} and apply again when Ollama is installed again. Delete that file if you do not want that.");
+        }
+    }
+
+    private void Place(string source, string destination, bool executable)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        string temporary = destination + ".new";
+        File.Copy(source, temporary, overwrite: true);
+        UnixFileMode read = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+        File.SetUnixFileMode(temporary, executable ? read | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute : read);
+        File.Move(temporary, destination, overwrite: true);
     }
 }

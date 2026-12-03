@@ -92,7 +92,7 @@ public sealed class RecipesTests
     public void TheOllamaUnitFiles_HaveNoBackslashEscapesThatSystemdWouldMangle_AndTheGpuWaitUsesAPatternGrepAccepts()
     {
         string install = File.ReadAllText(Path.Combine(recipes, "ollama@ubuntu-24.04-amd64", "install.cs"));
-        string[] literals = [.. Regex.Matches(install, "\"\"\"\\r?\\n(.*?)\\r?\\n\"\"\"", RegexOptions.Singleline).Select(match => match.Groups[1].Value)];
+        string[] literals = [.. Regex.Matches(install, "\"\"\"\\r?\\n(.*?)\\r?\\n\"\"\"", RegexOptions.Singleline).Select(match => match.Groups[1].Value).Where(text => !text.StartsWith("[Desktop Entry]", StringComparison.Ordinal))];
 
         Assert.Equal(2, literals.Length);
         Assert.All(literals, text => Assert.DoesNotContain('\\', text));

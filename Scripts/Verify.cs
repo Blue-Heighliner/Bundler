@@ -23,7 +23,7 @@ using Markwardt.ScriptUtilities;
 string work = "/var/tmp/bundler-verify";
 string pristine = "/var/tmp/usb-target/pristine";
 string[] tooBigAlone = ["gemma", "auto-remote"];
-Dictionary<string, string[]> checkNeeds = new() { ["krita"] = ["virtual-testing"] };
+Dictionary<string, string[]> checkNeeds = new() { ["krita"] = ["virtual-testing"], ["ollama"] = ["virtual-testing"] };
 string[] rebootChecks = ["ollama", "chroma-db", "gemma", "auto-remote", "a2000"];
 string splitOf = "node";
 

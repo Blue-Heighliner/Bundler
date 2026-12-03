@@ -54,6 +54,10 @@ c_blender() {
 c_ollama() {
     sh_check "ollama service active" "for i in \$(seq 60); do systemctl is-active -q ollama && wget -qO- http://127.0.0.1:11434/api/version && exit 0; sleep 1; done; systemctl status ollama; exit 1"
     sh_check "ollama listens on localhost only" "ss -ltnH | grep 11434 | grep 127.0.0.1"
+    sh_check "ollama control panel is in the app finder" "e=/usr/share/applications/ollama-control-panel.desktop; desktop-file-validate \$e && grep -x 'Exec=/opt/ollama-control-panel/OllamaControl' \$e && test -x /opt/ollama-control-panel/OllamaControl && test -s \$(sed -n 's/^Icon=//p' \$e)"
+    # The picture is for a person to look at: it ends up with the results.
+    t_check "ollama control panel opens its window" "xvfb-run -a -s '-screen 0 1280x800x24' sh -c '/opt/ollama-control-panel/OllamaControl > panel.log 2>&1 & p=\$!; for i in \$(seq 60); do w=\$(xdotool search --name \"Ollama Control Panel\" | head -n 1); [ -n \"\$w\" ] && break; sleep 1; done; sleep 10; scrot panel.png; xprop -id \$w WM_CLASS | grep OllamaControl; r=\$?; kill -0 \$p || r=1; kill \$p; cat panel.log; exit \$r'"
+    cp /tmp/w/panel.png $R/ollama-control-panel.png 2>/dev/null || :
 }
 
 c_chroma_db() {

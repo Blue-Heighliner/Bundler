@@ -1,6 +1,6 @@
 {
   "name": "ollama",
-  "description": "Run AI models on this computer with Ollama, as a background service that only this computer can reach.",
+  "description": "Run AI models on this computer with Ollama, as a background service that only this computer can reach, with a control panel app to manage it.",
   "system": {
     "distribution": "ubuntu",
     "release": "24.04",
@@ -28,9 +28,21 @@
   "order": 22,
   "requires": [],
   "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-2-Clause": "assets/licenses/BSD-2-Clause.txt",
     "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "DNG-SDK": "assets/licenses/DNG-SDK.txt",
+    "FTL": "assets/licenses/FTL.txt",
     "GPL-2.0": "assets/licenses/GPL-2.0.txt",
-    "MIT": "assets/licenses/MIT.txt"
+    "HarfBuzz-Old-MIT": "assets/licenses/HarfBuzz-Old-MIT.txt",
+    "ICU": "assets/licenses/ICU.txt",
+    "IJG": "assets/licenses/IJG.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "Libpng": "assets/licenses/Libpng.txt",
+    "MIT": "assets/licenses/MIT.txt",
+    "MIT-Khronos-old": "assets/licenses/MIT-Khronos-old.txt",
+    "OFL-1.1": "assets/licenses/OFL-1.1.txt",
+    "Zlib": "assets/licenses/Zlib.txt"
   },
   "services": [
     {
@@ -43,13 +55,37 @@
       "usage": "The NVIDIA CUDA libraries in its tarball may only be used through Ollama, under the government restricted-rights terms of NVIDIA's CUDA license."
     },
     {
-      "service": "Support libraries",
-      "description": "zstd, to unpack the Ollama archive; installed only when missing.",
+      "service": "Ollama Control Panel",
+      "component": "ollama-control-panel",
+      "description": "Desktop app with an app finder entry to start and stop the Ollama service, manage models, edit the service settings and read its log. Self-contained (.NET runtime, Avalonia, CommunityToolkit.Mvvm, SkiaSharp and HarfBuzzSharp with Skia, HarfBuzz and the libraries built into them, the Inter font). Where a library offers a choice, FreeType is used under the FTL and the GIF decoder under the LGPL.",
       "licenses": [
+        "MIT",
+        "BSD-2-Clause",
         "BSD-3-Clause",
-        "GPL-2.0"
+        "Apache-2.0",
+        "OFL-1.1",
+        "Zlib",
+        "FTL",
+        "Libpng",
+        "IJG",
+        "ICU",
+        "HarfBuzz-Old-MIT",
+        "MIT-Khronos-old",
+        "LGPL-2.1",
+        "DNG-SDK"
       ],
       "usage": "Free use."
+    },
+    {
+      "service": "Support libraries",
+      "description": "zstd, to unpack the Ollama archive, and X11, fontconfig and pkexec for the control panel; installed only when missing.",
+      "licenses": [
+        "BSD-3-Clause",
+        "GPL-2.0",
+        "LGPL-2.1",
+        "MIT"
+      ],
+      "usage": "Free use. The license differs per package."
     }
   ]
 }

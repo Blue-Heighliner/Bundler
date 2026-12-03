@@ -11,7 +11,7 @@ How installs treat what is already on the computer: a missing component is insta
 | `git` | none | Version control for your projects with the current git release. |
 | `a2000` | none | Makes the NVIDIA RTX A2000 graphics card work for the display and for running AI models. |
 | `dotnet` | none | Write and build C# without internet: the .NET 10 and .NET 11 SDKs and an offline package feed. |
-| `ollama` | none | Run AI models on this computer with Ollama, as a background service that only this computer can reach. |
+| `ollama` | none | Run AI models on this computer with Ollama, as a background service that only this computer can reach, with a control panel app to manage it. |
 | `vs-code` | `git`, `dotnet`, `ollama` | Edit code in VS Code with C# support, git history and a local AI coding assistant, all working without internet. |
 | `python` | none | Write and run Python programs with the newest Python, pip and virtual environments, with no network. |
 | `node` | none | Run JavaScript programs and manage packages with Node.js and npm. |
