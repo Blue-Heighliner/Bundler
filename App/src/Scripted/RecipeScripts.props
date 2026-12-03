@@ -1,0 +1,22 @@
+<Project>
+  <!-- A build writes this as Directory.Build.props beside the recipe in its scratch folder, with Kits/ one folder up. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'build'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../Kits/RecipeKit/RecipeKit.csproj" />
+    <Using Include="BlueHeighliner.Bundler.RecipeKit" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'install'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../Kits/ScriptKit/ScriptKit.csproj" />
+    <Using Include="BlueHeighliner.Bundler.ScriptKit" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'build' Or '$(MSBuildProjectName)' == 'install'">
+    <Using Include="System.IO.Compression" />
+    <Using Include="System.Security.Cryptography" />
+    <Using Include="System.Text.Json.Nodes" />
+    <Using Include="System.Text.RegularExpressions" />
+  </ItemGroup>
+</Project>

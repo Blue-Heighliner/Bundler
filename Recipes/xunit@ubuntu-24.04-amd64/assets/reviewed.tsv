@@ -1,0 +1,3 @@
+# Packages whose license text was read by a person. Columns: package id, license, note.
+Microsoft.Testing.Extensions.CodeCoverage	Microsoft .NET Library License	Allows install and use to develop and test applications; distribution terms do not apply to internal use
+xunit.abstractions	Apache-2.0 (.NET Foundation)	licenseUrl points to the xunit license.txt

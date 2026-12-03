@@ -1,0 +1,71 @@
+{
+  "name": "git",
+  "description": "Version control for your projects with the current git release.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      },
+      {
+        "uri": "https://ppa.launchpadcontent.net/git-core/ppa/ubuntu",
+        "suites": [
+          "noble"
+        ],
+        "components": [
+          "main"
+        ]
+      }
+    ]
+  },
+  "order": 10,
+  "requires": [],
+  "licenses": {
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "ISC": "assets/licenses/ISC.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": "git",
+      "component": "git",
+      "description": "Source control. Replaces an older git from the Ubuntu archive.",
+      "licenses": [
+        "GPL-2.0",
+        "LGPL-2.1",
+        "MIT",
+        "ISC"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Ubuntu libraries",
+      "description": "Runtime libraries git needs (curl, perl, expat, ...).",
+      "licenses": [
+        "GPL-2.0",
+        "LGPL-2.1",
+        "MIT",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

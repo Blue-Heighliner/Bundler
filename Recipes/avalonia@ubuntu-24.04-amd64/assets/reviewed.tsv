@@ -1,0 +1,3 @@
+# Packages whose license text was read by a person. Columns: package id, license, note.
+xunit.abstractions	Apache-2.0 (.NET Foundation)	licenseUrl points to the xunit license.txt
+Avalonia.Angle.Windows.Natives	BSD-3-Clause (ANGLE Project)	LICENSE file inside the package is the BSD 3-clause text

@@ -23,6 +23,28 @@ internal sealed partial class ConfirmDialog : Window
         set => this.FindControl<TextBlock>("Message")!.Text = value;
     }
 
+    /// <summary>
+    /// Sets whether yes accepts a risk: No (then called Cancel) becomes the default answer and Yes says what it does.
+    /// </summary>
+    public bool Risky
+    {
+        init
+        {
+            if (!value)
+            {
+                return;
+            }
+
+            Button yes = this.FindControl<Button>("Yes")!;
+            Button no = this.FindControl<Button>("No")!;
+            yes.Content = "Install anyway";
+            yes.IsDefault = false;
+            yes.Classes.Add("danger");
+            no.Content = "Cancel";
+            no.IsDefault = true;
+        }
+    }
+
     private void InitializeComponent()
         => AvaloniaXamlLoader.Load(this);
 }

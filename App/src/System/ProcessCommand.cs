@@ -17,9 +17,6 @@ internal sealed record ProcessCommand
     /// <summary>Gets environment variables to set (a <see langword="null" /> value removes the variable).</summary>
     public IReadOnlyDictionary<string, string?>? Environment { get; init; }
 
-    /// <summary>Gets text to send to the program's standard input.</summary>
-    public string? Input { get; init; }
-
     /// <summary>Gets a value indicating whether each output line is also written to the log.</summary>
     public bool StreamOutput { get; init; }
 

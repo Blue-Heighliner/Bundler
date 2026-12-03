@@ -1,0 +1,79 @@
+{
+  "name": "dotnet",
+  "description": "Write and build C# without internet: the .NET 10 and .NET 11 SDKs and an offline package feed.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 20,
+  "requires": [],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": ".NET 10 SDK",
+      "component": "dotnet-10",
+      "description": "Builds and runs C# projects for net10.0. Includes runtime 10.0.15 and ASP.NET Core.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": ".NET 11 SDK",
+      "component": "dotnet-11",
+      "description": "Builds and runs C# projects for net11.0 and net10.0. Includes runtime 11.0.0 and ASP.NET Core.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Offline NuGet feed",
+      "component": "nuget-feed",
+      "description": "Basic .NET packages with their dependencies in `/opt/bundler/nuget-feed`: Microsoft.Extensions.*, System.CommandLine, System.IO.Ports, System.Reactive, System.Linq.Async, System.Drawing.Common, System.Text.Json, Microsoft.NET.Test.Sdk, the runtime, apphost and ILLink packs for linux-x64 and win-x64, and what the `dotnet new` console, classlib, worker, webapi, web, mvc, razor, blazor and grpc templates reference (list in `App/src/Resources/dotnet/packages.txt`).",
+      "licenses": [
+        "MIT",
+        "Apache-2.0",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Support libraries",
+      "description": "What .NET needs to run (ICU, OpenSSL, tzdata, ca-certificates, ...); installed only when missing.",
+      "licenses": [
+        "GPL-2.0",
+        "LGPL-2.1",
+        "MIT",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

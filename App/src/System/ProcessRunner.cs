@@ -55,7 +55,6 @@ internal sealed class ProcessRunner(ILog log) : IProcessRunner
         {
             UseShellExecute = false,
             WorkingDirectory = command.WorkingDirectory ?? string.Empty,
-            RedirectStandardInput = command.Input is not null,
             RedirectStandardOutput = !command.Inherit,
             RedirectStandardError = !command.Inherit,
         };
@@ -97,12 +96,6 @@ internal sealed class ProcessRunner(ILog log) : IProcessRunner
 
         using CancellationTokenRegistration registration = cancellation.Register(() => Kill(process));
         Task[] readers = command.Inherit ? [] : [Pump(process.StandardOutput, output, command), Pump(process.StandardError, error, command)];
-
-        if (command.Input is not null)
-        {
-            await process.StandardInput.WriteAsync(command.Input);
-            process.StandardInput.Close();
-        }
 
         await process.WaitForExitAsync(CancellationToken.None);
         await Task.WhenAll(readers);

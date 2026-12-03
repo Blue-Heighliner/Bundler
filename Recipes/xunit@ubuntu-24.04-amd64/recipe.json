@@ -1,0 +1,73 @@
+{
+  "name": "xunit",
+  "description": "Unit testing for C# projects: xunit v3 with mocking and code coverage.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "order": 40,
+  "requires": [
+    "dotnet"
+  ],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": "xunit v3",
+      "component": "xunit.v3",
+      "description": "Test framework (xunit.v3, .core, .assert, .common, .extensibility.core, .runner.*, .mtp-*) and the `xunit3` templates.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "xunit.runner.visualstudio",
+      "component": "xunit.runner.visualstudio",
+      "description": "VSTest adapter used by xunit v3 projects, with xunit.analyzers.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "xunit.abstractions",
+      "description": "Interfaces that xunit.v3.runner.utility depends on.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Microsoft.NET.Test.Sdk",
+      "component": "Microsoft.NET.Test.Sdk",
+      "description": "Test host.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "coverlet.collector",
+      "component": "coverlet.collector",
+      "description": "Code coverage collector.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Moq",
+      "component": "Moq",
+      "description": "Mocking library.",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

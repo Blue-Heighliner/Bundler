@@ -6,13 +6,13 @@ public sealed class MainViewModelTests
     private readonly Mock<IMachine> machine = new();
     private readonly Mock<IDialogs> dialogs = new();
     private readonly Mock<IBundleServices> services = new();
+    private readonly Mock<IKeysViewModel> keys = new();
     private readonly ObservableLog log = new();
     private readonly MainViewModel model;
 
     public MainViewModelTests()
     {
-        machine.SetupGet(m => m.IsLinux).Returns(true);
-        services.Setup(x => x.For("git")).Returns([new ServiceRow("git", "2.56.0", "Source control", ["GPL-2.0"], "Clear.")]);
+        services.Setup(x => x.For("git")).Returns([new ServiceRow("git", "2.56.0", "Source control", ["GPL-2.0"], "Clear.", new Dictionary<string, string>())]);
         services.Setup(x => x.For("dev")).Returns([]);
         engine.Setup(e => e.List()).Returns(
         [
@@ -21,7 +21,8 @@ public sealed class MainViewModelTests
         ]);
         engine.Setup(e => e.InstallPlan(It.IsAny<IReadOnlyList<string>>())).Returns((IReadOnlyList<string> names) => names);
         dialogs.Setup(d => d.Confirm(It.IsAny<string>())).ReturnsAsync(true);
-        model = new(engine.Object, machine.Object, services.Object, new ByteSizes(), log, dialogs.Object, new ImmediateDispatcher());
+        engine.Setup(e => e.Unusable()).Returns([]);
+        model = new(engine.Object, keys.Object, machine.Object, services.Object, new ByteSizes(), log, dialogs.Object, new ImmediateDispatcher());
     }
 
     private sealed class ImmediateDispatcher : IUiDispatcher
@@ -146,9 +147,11 @@ public sealed class MainViewModelTests
     [Fact]
     public async Task ShowLicense_OpensTheLicensesOfTheService()
     {
-        await model.ShowLicense(new LicenseLink("git", "MIT", ["GPL-2.0", "MIT"]));
+        Dictionary<string, string> texts = new() { ["MIT"] = "terms" };
 
-        dialogs.Verify(d => d.ShowLicenses("git", It.Is<IReadOnlyList<string>>(all => all.SequenceEqual(new[] { "GPL-2.0", "MIT" })), "MIT"), Times.Once);
+        await model.ShowLicense(new LicenseLink("git", "MIT", ["GPL-2.0", "MIT"], texts));
+
+        dialogs.Verify(d => d.ShowLicenses("git", It.Is<IReadOnlyList<string>>(all => all.SequenceEqual(new[] { "GPL-2.0", "MIT" })), "MIT", texts), Times.Once);
     }
 
     [Fact]
@@ -339,14 +342,14 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task NotOnLinux_BuildsAreDisabledAndANoticeIsShown()
+    public async Task NotOnADebianBasedSystem_BuildsAreDisabledAndANoticeIsShown()
     {
-        machine.SetupGet(m => m.IsLinux).Returns(false);
+        machine.SetupGet(m => m.DebianProblem).Returns("this is not Linux");
         await model.Start();
         model.SelectAll(true);
 
         Assert.False(model.CanBuild);
-        Assert.NotEmpty(model.Notice);
+        Assert.Contains("Debian-based Linux only: this is not Linux", model.Notice);
     }
 
     [Theory]
@@ -417,4 +420,68 @@ public sealed class MainViewModelTests
         Assert.Equal("2026-10-30 09:19, 4 parts", new BundleRowViewModel(status with { FileCount = 4 }, [], false).BundleFile);
         Assert.Equal("2026-10-30 09:19, 4 parts, incomplete: part 2 is missing", new BundleRowViewModel(status with { FileCount = 4, FileProblem = "part 2 is missing" }, [], false).BundleFile);
     }
+
+    [Fact]
+    public async Task Notice_NamesTheFirstFilesThatCannotBeInstalledAndCountsTheRest()
+    {
+        engine.Setup(e => e.Unusable()).Returns([.. new[] { "a", "b", "c", "d", "e" }.Select(name => new UnusableFile { File = $"{name}.bundle", Reason = "it is not signed" })]);
+
+        await model.Start();
+
+        Assert.Equal("Cannot be installed: a.bundle, b.bundle, c.bundle and 2 more (it is not signed).", model.Notice);
+    }
+
+    [Fact]
+    public async Task ManageKeys_ShowsTheKeysAndReadsTheListAgain()
+    {
+        await model.Start();
+
+        await model.ManageKeys();
+
+        dialogs.Verify(d => d.ShowKeys(keys.Object), Times.Once);
+        engine.Verify(e => e.List(), Times.Exactly(2));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Install_AsksAboutAnUnverifiedBundleWithAWarningDialog(bool answer)
+    {
+        await model.Start();
+        model.Bundles[0].IsSelected = true;
+        dialogs.Setup(d => d.ConfirmRisk("WARNING")).ReturnsAsync(answer);
+        bool? given = null;
+        engine.Setup(e => e.Install(It.IsAny<IReadOnlyList<string>>(), It.IsAny<RunOptions>(), It.IsAny<CancellationToken>()))
+            .Returns(async (IReadOnlyList<string> _, RunOptions options, CancellationToken _) => given = await options.ConfirmUnverified!("WARNING"));
+
+        await model.Install();
+
+        Assert.Equal(answer, given);
+    }
+
+    [Fact]
+    public async Task Install_AWarningDialogThatFails_EndsTheInstallWithItsReason()
+    {
+        await model.Start();
+        model.Bundles[0].IsSelected = true;
+        dialogs.Setup(d => d.ConfirmRisk(It.IsAny<string>())).ThrowsAsync(new InvalidOperationException("no window"));
+        engine.Setup(e => e.Install(It.IsAny<IReadOnlyList<string>>(), It.IsAny<RunOptions>(), It.IsAny<CancellationToken>()))
+            .Returns((IReadOnlyList<string> _, RunOptions options, CancellationToken _) => options.ConfirmUnverified!("WARNING"));
+
+        await model.Install();
+
+        Assert.Contains(model.Log, entry => entry.Level == LogLevel.Error && entry.Text.Contains("no window"));
+        Assert.False(model.IsBusy);
+    }
+
+    [Fact]
+    public void Row_ForAnUnverifiedBundle_CarriesTheWarning()
+    {
+        BundleStatus status = new() { Name = "git", Description = "Git", Target = "Ubuntu 24.04", Requires = [], State = BundleStanding.Available };
+
+        Assert.False(new BundleRowViewModel(status, [], false).IsUnverified);
+        Assert.Equal(string.Empty, new BundleRowViewModel(status, [], false).SignatureWarning);
+        Assert.StartsWith("No verified signature: it is not signed.", new BundleRowViewModel(status with { SignatureWarning = "it is not signed" }, [], false).SignatureWarning);
+    }
 }
+

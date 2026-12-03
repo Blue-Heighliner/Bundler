@@ -2,17 +2,18 @@
 #:property TreatWarningsAsErrors=true
 
 // Rebuilds the system the installer USB drive puts on a computer, for testing bundles against exactly that and for refreshing the package
-// list built into the app (App/src/Resources/target/dpkg-status.txt). Needs sudo, squashfs support and the drive mounted. Everything it
-// does as root stays under /var/tmp/usb-target.
+// list copied into each recipe whose baseline is this system (the baseline in Recipes/*/recipe.json with id ubuntu-24.04.5-desktop-amd64).
+// Needs sudo, squashfs support and the drive mounted. Everything it does as root stays under /var/tmp/usb-target.
 //
 //   dotnet run Scripts/UsbTarget.cs create ISO_FOLDER   unpack the drive's system layers into /var/tmp/usb-target/pristine and install the
 //                                                       kernel the installer adds (from the drive's own package pool, no network)
-//   dotnet run Scripts/UsbTarget.cs status              write the trimmed package list of the pristine system into the app's resources
+//   dotnet run Scripts/UsbTarget.cs status              write the trimmed package list of the pristine system into the recipes' baselines
 //   dotnet run Scripts/UsbTarget.cs reset               make /var/tmp/usb-target/work an exact copy of the pristine system (a clean start for a test)
 //   dotnet run Scripts/UsbTarget.cs destroy             delete everything
 //
 // Test a bundle in the work copy with BUNDLER_TEST_ROOT=/var/tmp/usb-target/work and Scripts/Chroot.cs (sync, run).
 
+using System.Text.Json.Nodes;
 using Markwardt.ScriptUtilities;
 
 string root = "/var/tmp/usb-target";
@@ -55,40 +56,21 @@ switch (command)
         return 0;
     case "status":
         string status = Path.Combine(root, "pristine", "var", "lib", "dpkg", "status");
-        string[] keep = ["Package", "Status", "Priority", "Essential", "Architecture", "Multi-Arch", "Version", "Provides", "Depends", "Pre-Depends", "Conflicts", "Breaks", "Replaces", "Source"];
-        List<string> paragraphs = [];
-        foreach (string paragraph in File.ReadAllText(status).Split("\n\n", StringSplitOptions.RemoveEmptyEntries))
+        string trimmed = Path.GetTempFileName();
+        (await Script.Run(true, "dotnet", "run", "Scripts/Baseline.cs", "--", "trim", status, trimmed)).Verify();
+        string list = File.ReadAllText(trimmed);
+        File.Delete(trimmed);
+        foreach (string recipe in Directory.EnumerateFiles("Recipes", "recipe.json", SearchOption.AllDirectories))
         {
-            Dictionary<string, string> fields = [];
-            string? current = null;
-            foreach (string line in paragraph.Split('\n'))
+            JsonNode? baseline = JsonNode.Parse(File.ReadAllText(recipe))!["baseline"];
+            if (baseline?["id"]?.GetValue<string>() == "ubuntu-24.04.5-desktop-amd64")
             {
-                if (line.StartsWith(' ') || line.StartsWith('\t'))
-                {
-                    if (current is not null && fields.ContainsKey(current))
-                    {
-                        fields[current] += "\n" + line;
-                    }
-                }
-                else if (line.IndexOf(':') is int colon and > 0 && keep.Contains(line[..colon]))
-                {
-                    current = line[..colon];
-                    fields[current] = line[(colon + 1)..].Trim();
-                }
-                else
-                {
-                    current = null;
-                }
-            }
-
-            if (fields.GetValueOrDefault("Status") == "install ok installed")
-            {
-                paragraphs.Add(string.Join('\n', keep.Where(fields.ContainsKey).Select(key => $"{key}: {fields[key]}")));
+                string packages = Path.Combine(Path.GetDirectoryName(recipe)!, "installed-packages.txt");
+                File.WriteAllText(packages, list);
+                Console.WriteLine($"updated {packages}");
             }
         }
 
-        File.WriteAllText("App/src/Resources/target/dpkg-status.txt", string.Join("\n\n", paragraphs) + "\n");
-        Console.WriteLine($"{paragraphs.Count} packages written");
         return 0;
     case "reset":
         (await Script.Run(true, "sudo", "mkdir", "-p", $"{root}/work")).Verify();

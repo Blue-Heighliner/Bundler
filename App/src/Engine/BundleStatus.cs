@@ -26,6 +26,9 @@ internal sealed record BundleStatus
     /// <summary>Gets the number of files the bundle is in: 0 when it is not built, 1 for a single file, more for a bundle in parts.</summary>
     public int FileCount { get; init; }
 
+    /// <summary>Gets why the signature of the bundle file does not verify, or <see langword="null" /> when it does or there is no file.</summary>
+    public string? SignatureWarning { get; init; }
+
     /// <summary>Gets what is wrong with the bundle's parts (one is missing, for example), or <see langword="null" /> when nothing is.</summary>
     public string? FileProblem { get; init; }
 }

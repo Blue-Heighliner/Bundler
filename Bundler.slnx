@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="App/App.csproj" />
+  <Project Path="Kits/RecipeKit/RecipeKit.csproj" />
+  <Project Path="Kits/ScriptKit/ScriptKit.csproj" />
   <Project Path="Tests/Tests.csproj" />
 </Solution>

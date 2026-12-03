@@ -23,5 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\App\App.csproj" />
+    <ProjectReference Include="..\Kits\RecipeKit\RecipeKit.csproj" />
+    <ProjectReference Include="..\Kits\ScriptKit\ScriptKit.csproj" />
   </ItemGroup>
 </Project>

@@ -19,6 +19,12 @@ internal sealed class BundleRowViewModel(BundleStatus status, IReadOnlyList<Serv
     /// <summary>Gets the system the bundle is made for, such as <c>Ubuntu 24.04</c>.</summary>
     public string Target => status.Target;
 
+    /// <summary>Gets a value indicating whether the signature of the bundle file does not verify.</summary>
+    public bool IsUnverified => status.SignatureWarning is not null;
+
+    /// <summary>Gets the warning about a signature that does not verify, or empty.</summary>
+    public string SignatureWarning => status.SignatureWarning is string problem ? $"No verified signature: {problem}. Nothing shows who made this bundle file or that it is unchanged, and installing it asks first." : string.Empty;
+
     /// <summary>Gets the bundles it needs, as text.</summary>
     public string Dependencies => status.Requires.Count == 0 ? "None" : string.Join(", ", status.Requires);
 

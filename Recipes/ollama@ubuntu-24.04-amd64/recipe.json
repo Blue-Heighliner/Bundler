@@ -1,0 +1,55 @@
+{
+  "name": "ollama",
+  "description": "Run AI models on this computer with Ollama, as a background service that only this computer can reach.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 22,
+  "requires": [],
+  "licenses": {
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": "Ollama",
+      "component": "ollama",
+      "description": "Local model server, a systemd service on `127.0.0.1:11434`. The tarball bundles NVIDIA CUDA runtime libraries.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "The NVIDIA CUDA libraries in its tarball may only be used through Ollama, under the government restricted-rights terms of NVIDIA's CUDA license."
+    },
+    {
+      "service": "Support libraries",
+      "description": "zstd, to unpack the Ollama archive; installed only when missing.",
+      "licenses": [
+        "BSD-3-Clause",
+        "GPL-2.0"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

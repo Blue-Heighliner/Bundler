@@ -1,0 +1,98 @@
+{
+  "name": "auto-remote",
+  "description": "Use AI coding assistants on this computer from your phone, browser or another computer, also without a network on the local Gemma model: the Auto Remote server as a background service and its desktop app.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 100,
+  "requires": [
+    "git",
+    "dotnet",
+    "ollama",
+    "gemma",
+    "open-code"
+  ],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-2-Clause": "assets/licenses/BSD-2-Clause.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "DNG-SDK": "assets/licenses/DNG-SDK.txt",
+    "FTL": "assets/licenses/FTL.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "HarfBuzz-Old-MIT": "assets/licenses/HarfBuzz-Old-MIT.txt",
+    "ICU": "assets/licenses/ICU.txt",
+    "IJG": "assets/licenses/IJG.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "Libpng": "assets/licenses/Libpng.txt",
+    "MIT": "assets/licenses/MIT.txt",
+    "MIT-Khronos-old": "assets/licenses/MIT-Khronos-old.txt",
+    "Ms-PL": "assets/licenses/Ms-PL.txt",
+    "Zlib": "assets/licenses/Zlib.txt"
+  },
+  "services": [
+    {
+      "service": "Auto Remote server",
+      "component": "auto-remote-server",
+      "description": "Command line server for the Android, desktop and browser clients, self-contained (.NET runtime, Live AI, Whisper.net, whisper.cpp, ggml and the Mermaider diagram renderer inside). A systemd user service for every normal account.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Auto Remote desktop client",
+      "component": "auto-remote-client",
+      "description": "Avalonia desktop app, self-contained (.NET runtime, Avalonia, SkiaSharp and HarfBuzzSharp with Skia, HarfBuzz and the libraries built into them, Markdig, Svg.Skia and ExCSS inside), with an app finder entry and its icon. Where a library offers a choice, FreeType is used under the FTL and the GIF decoder under the LGPL.",
+      "licenses": [
+        "MIT",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "Apache-2.0",
+        "Ms-PL",
+        "Zlib",
+        "FTL",
+        "Libpng",
+        "IJG",
+        "ICU",
+        "HarfBuzz-Old-MIT",
+        "MIT-Khronos-old",
+        "LGPL-2.1",
+        "DNG-SDK"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Support libraries",
+      "description": "ICU and OpenSSL for the server, and X11, OpenGL, Vulkan, fontconfig (the install builds its font cache, without which the client aborts on its first start) and fonts for the desktop client; installed only when missing.",
+      "licenses": [
+        "GPL-2.0",
+        "LGPL-2.1",
+        "MIT",
+        "BSD-3-Clause",
+        "Apache-2.0"
+      ],
+      "usage": "Free use. The license differs per package."
+    }
+  ]
+}

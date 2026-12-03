@@ -1,13 +1,13 @@
 namespace BlueHeighliner.Bundler;
 
 /// <summary>
-/// Reads and writes bundle files: a tar whose first member is <c>bundle.info</c> and second is <c>SHA256SUMS</c>, followed by the
-/// payload.
+/// Reads and writes bundle files: a tar whose first member is <c>bundle.info</c>, second <c>SHA256SUMS</c> and third the signature of
+/// those checksums, <c>SHA256SUMS.sig</c>, followed by the payload.
 /// </summary>
 internal interface IBundleArchive
 {
     /// <summary>
-    /// Computes the checksums of everything in a folder except <c>bundle.info</c> and <c>SHA256SUMS</c>. Two folders with
+    /// Computes the checksums of everything in a folder except <c>bundle.info</c>, <c>SHA256SUMS</c> and its signature. Two folders with
     /// equal checksums hold the same content.
     /// </summary>
     /// <param name="directory">The folder.</param>
@@ -23,6 +23,14 @@ internal interface IBundleArchive
     IReadOnlyDictionary<string, string> ReadChecksums(BundleFile file);
 
     /// <summary>
+    /// Reads one of the files at the front of a bundle as text, without reading the rest of it.
+    /// </summary>
+    /// <param name="file">The bundle file.</param>
+    /// <param name="name">The file inside it: <c>bundle.info</c>, <c>SHA256SUMS</c>, <c>SHA256SUMS.sig</c> or <c>manifest.json</c>.</param>
+    /// <returns>The text, or <see langword="null" /> when it is not there or the bundle cannot be read.</returns>
+    string? ReadEntry(BundleFile file, string name);
+
+    /// <summary>
     /// Reads the <c>bundle.info</c> of a bundle file, which is its first member and so quick to reach.
     /// </summary>
     /// <param name="file">The bundle, in one file or in parts.</param>
@@ -30,7 +38,7 @@ internal interface IBundleArchive
     BundleInfo? ReadInfo(BundleFile file);
 
     /// <summary>
-    /// Writes <c>bundle.info</c> and <c>SHA256SUMS</c> into a folder and packs the folder into a stream, which is where the
+    /// Writes <c>bundle.info</c>, <c>SHA256SUMS</c> and its signature into a folder and packs the folder into a stream, which is where the
     /// bundle file (or its parts) is made. The stream is left open.
     /// </summary>
     /// <param name="directory">The folder with the payload.</param>
@@ -56,14 +64,36 @@ internal interface IBundleArchive
     /// </summary>
     /// <param name="directory">The folder the bundle was unpacked into.</param>
     /// <param name="cancellation">Stops the work when cancelled.</param>
-    /// <returns>The files that are missing or do not match; empty when the bundle is intact.</returns>
+    /// <returns>The files that are missing, do not match or are not listed; empty when the folder holds exactly what the checksums say.</returns>
     Task<IReadOnlyList<string>> Verify(string directory, CancellationToken cancellation = default);
+
+    /// <summary>
+    /// Tells why the signature of a bundle file is not good enough to install it, reading only the front of the file. The content is
+    /// checked against the signed checksums after unpacking.
+    /// </summary>
+    /// <param name="file">The bundle.</param>
+    /// <returns><see langword="null" /> when a trusted key signed its checksums, else what is wrong.</returns>
+    string? SignatureProblem(BundleFile file);
+
+    /// <summary>
+    /// Tells why the signature of an unpacked bundle is not good enough to run anything in it.
+    /// </summary>
+    /// <param name="directory">The folder the bundle was unpacked into.</param>
+    /// <returns><see langword="null" /> when a trusted key signed its <c>SHA256SUMS</c>, else what is wrong.</returns>
+    string? SignatureProblem(string directory);
+
+    /// <summary>
+    /// Tells whether this computer's key signed a bundle file.
+    /// </summary>
+    /// <param name="file">The bundle.</param>
+    /// <returns>Whether it did.</returns>
+    bool IsSignedHere(BundleFile file);
 }
 
 /// <inheritdoc />
-internal sealed class BundleArchive(IHashing hashing, IBundleFiles files) : IBundleArchive
+internal sealed class BundleArchive(IHashing hashing, IBundleFiles files, IBundleSigning signing) : IBundleArchive
 {
-    private static readonly string[] reserved = ["bundle.info", "SHA256SUMS"];
+    private static readonly string[] reserved = ["bundle.info", "SHA256SUMS", "SHA256SUMS.sig"];
 
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, string>> ComputeChecksums(string directory, CancellationToken cancellation = default)
@@ -83,30 +113,14 @@ internal sealed class BundleArchive(IHashing hashing, IBundleFiles files) : IBun
 
     /// <inheritdoc />
     public IReadOnlyDictionary<string, string> ReadChecksums(BundleFile file)
-    {
-        try
-        {
-            using Stream stream = files.OpenRead(file);
-            using TarReader reader = new(stream);
-            int seen = 0;
-            while (reader.GetNextEntry() is TarEntry entry && seen++ < 4)
-            {
-                if (Normalize(entry.Name) == "SHA256SUMS" && entry.DataStream is not null)
-                {
-                    using StreamReader text = new(entry.DataStream);
-                    return ParseChecksums(text.ReadToEnd()).Where(pair => pair.Key != "bundle.info").ToDictionary();
-                }
-            }
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException)
-        {
-        }
-
-        return new Dictionary<string, string>();
-    }
+        => ReadEntry(file, "SHA256SUMS") is string text ? ParseChecksums(text).Where(pair => pair.Key != "bundle.info").ToDictionary() : new Dictionary<string, string>();
 
     /// <inheritdoc />
     public BundleInfo? ReadInfo(BundleFile file)
+        => ReadEntry(file, "bundle.info") is string text ? BundleInfo.Parse(text) : null;
+
+    /// <inheritdoc />
+    public string? ReadEntry(BundleFile file, string name)
     {
         try
         {
@@ -115,10 +129,10 @@ internal sealed class BundleArchive(IHashing hashing, IBundleFiles files) : IBun
             int seen = 0;
             while (reader.GetNextEntry() is TarEntry entry && seen++ < 4)
             {
-                if (Normalize(entry.Name) == "bundle.info" && entry.DataStream is not null)
+                if (Normalize(entry.Name) == name && entry.DataStream is not null)
                 {
                     using StreamReader text = new(entry.DataStream);
-                    return BundleInfo.Parse(text.ReadToEnd());
+                    return text.ReadToEnd();
                 }
             }
         }
@@ -136,10 +150,12 @@ internal sealed class BundleArchive(IHashing hashing, IBundleFiles files) : IBun
         await File.WriteAllTextAsync(infoPath, info.Format(), cancellation);
 
         SortedDictionary<string, string> sums = new(checksums.ToDictionary(), StringComparer.Ordinal) { ["bundle.info"] = await hashing.Sha256(infoPath, cancellation) };
-        await File.WriteAllTextAsync(Path.Combine(directory, "SHA256SUMS"), string.Concat(sums.Select(pair => $"{pair.Value}  ./{pair.Key}\n")), cancellation);
+        string listed = string.Concat(sums.Select(pair => $"{pair.Value}  ./{pair.Key}\n"));
+        await File.WriteAllTextAsync(Path.Combine(directory, "SHA256SUMS"), listed, cancellation);
+        await File.WriteAllTextAsync(Path.Combine(directory, "SHA256SUMS.sig"), signing.Sign(listed), cancellation);
 
         await using TarWriter writer = new(output, TarEntryFormat.Pax, leaveOpen: true);
-        foreach (string relative in reserved.Concat(checksums.Keys.Order(StringComparer.Ordinal)))
+        foreach (string relative in reserved.Concat(checksums.Keys.OrderBy(key => key != "manifest.json").ThenBy(key => key, StringComparer.Ordinal)))
         {
             cancellation.ThrowIfCancellationRequested();
             string path = Path.Combine(directory, relative);
@@ -195,8 +211,11 @@ internal sealed class BundleArchive(IHashing hashing, IBundleFiles files) : IBun
             return ["SHA256SUMS"];
         }
 
-        List<string> bad = [];
-        foreach ((string relative, string expected) in ParseChecksums(await File.ReadAllTextAsync(sums, cancellation)))
+        Dictionary<string, string> listed = ParseChecksums(await File.ReadAllTextAsync(sums, cancellation));
+        List<string> bad = [.. Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(directory, path).Replace('\\', '/'))
+            .Where(relative => relative is not ("SHA256SUMS" or "SHA256SUMS.sig") && !listed.ContainsKey(relative))];
+        foreach ((string relative, string expected) in listed)
         {
             string path = Path.Combine(directory, relative);
             if (!File.Exists(path) || await hashing.Sha256(path, cancellation) != expected)
@@ -207,6 +226,21 @@ internal sealed class BundleArchive(IHashing hashing, IBundleFiles files) : IBun
 
         return bad;
     }
+
+    /// <inheritdoc />
+    public string? SignatureProblem(BundleFile file)
+        => ReadEntry(file, "SHA256SUMS") is string sums ? signing.Problem(sums, ReadEntry(file, "SHA256SUMS.sig")) : "it has no checksums";
+
+    /// <inheritdoc />
+    public string? SignatureProblem(string directory)
+        => Read(directory, "SHA256SUMS") is string sums ? signing.Problem(sums, Read(directory, "SHA256SUMS.sig")) : "it has no checksums";
+
+    /// <inheritdoc />
+    public bool IsSignedHere(BundleFile file)
+        => ReadEntry(file, "SHA256SUMS") is string sums && signing.IsOwn(sums, ReadEntry(file, "SHA256SUMS.sig"));
+
+    private string? Read(string directory, string name)
+        => File.Exists(Path.Combine(directory, name)) ? File.ReadAllText(Path.Combine(directory, name)) : null;
 
     private string Normalize(string name)
         => name.StartsWith("./", StringComparison.Ordinal) ? name[2..] : name;

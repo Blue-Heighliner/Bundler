@@ -2,79 +2,34 @@ namespace BlueHeighliner.Bundler.Tests;
 
 public sealed class BundleServicesTests
 {
-    private static BundleServices Create(string text)
+    private static Mock<IScriptedBundle> Recipe(string name, params ScriptService[] services)
     {
-        Mock<IResources> resources = new();
-        resources.Setup(r => r.Text("Bundles.md")).Returns(text);
-        return new(resources.Object);
+        Mock<IScriptedBundle> bundle = new();
+        bundle.SetupGet(b => b.Name).Returns(name);
+        bundle.SetupGet(b => b.Services).Returns(services);
+        return bundle;
+    }
+
+    private static BundleServices Create(params IScriptedBundle[] bundles)
+    {
+        Mock<IScriptedBundles> scripted = new();
+        scripted.Setup(s => s.Find()).Returns(bundles);
+        return new(scripted.Object);
     }
 
     [Fact]
-    public void For_ReadsTheServicesTableOfTheSection()
+    public void For_IsTheServicesTableOfTheRecipe()
     {
-        BundleServices services = Create("""
-            # Bundles
+        ScriptService service = new() { Service = "GIMP", Version = "2.10", Description = "Photo editor.", Licenses = ["GPL-3.0", "MIT"], Usage = "Free use." };
 
-            | Bundle | Needs | Installs |
-            |---|---|---|
-            | [`git`](#git) | none | git |
+        ServiceRow row = Assert.Single(Create(Recipe("gimp@ubuntu-24.04-amd64", service).Object).For("gimp@ubuntu-24.04-amd64"));
 
-            ## git
-
-            Text.
-
-            | Service | Version | Description | License | Usage |
-            |---|---|---|---|---|
-            | git | 2.56.0 | Source control | GPL-2.0, MIT | Clear. See [notes](x.md). |
-            | `curl` | - | A \| B | MIT | Clear. |
-
-            ## dev
-
-            | Service | Version | Description | License | Usage |
-            |---|---|---|---|---|
-            | .NET SDK | 10 | Builds | MIT | Clear. |
-            """);
-
-        IReadOnlyList<ServiceRow> rows = services.For("git");
-
-        Assert.Equal(2, rows.Count);
-        Assert.Equal("git", rows[0].Service);
-        Assert.Equal("2.56.0", rows[0].Version);
-        Assert.Equal(["GPL-2.0", "MIT"], rows[0].Licenses);
-        Assert.Equal("Clear. See notes.", rows[0].Usage);
-        Assert.Equal(["GPL-2.0", "MIT"], rows[0].Links.Select(link => link.Id));
-        Assert.All(rows[0].Links, link => Assert.Equal(["GPL-2.0", "MIT"], link.All));
-        Assert.Equal("A | B", rows[1].Description);
-        Assert.Equal("curl", rows[1].Service);
-        Assert.Equal(".NET SDK", Assert.Single(services.For("dev")).Service);
+        Assert.Equal(("GIMP", "2.10", "Photo editor.", "Free use."), (row.Service, row.Version, row.Description, row.Usage));
+        Assert.Equal(["GPL-3.0", "MIT"], row.Licenses);
+        Assert.Equal(["GPL-3.0", "MIT"], row.Links.Select(link => link.Id));
     }
 
     [Fact]
-    public void For_UnknownBundle_IsEmpty()
-        => Assert.Empty(Create("## git\n").For("nothing"));
-
-    [Fact]
-    public void BundlesMd_BuiltIntoTheExecutable_HasServicesForEveryBundle()
-    {
-        BundleServices services = new(new Resources());
-        using ServiceProvider provider = new ServiceCollection().AddBundler(_ => new ObservableLog()).BuildServiceProvider();
-
-        foreach (IBundle bundle in provider.GetRequiredService<IBundleCatalog>().All)
-        {
-            Assert.NotEmpty(services.For(bundle.Name));
-        }
-    }
-
-    [Fact]
-    public void EveryLicenseNamedInBundlesMd_HasAFullText()
-    {
-        BundleServices services = new(new Resources());
-        LicenseTexts texts = new(new Resources());
-        using ServiceProvider provider = new ServiceCollection().AddBundler(_ => new ObservableLog()).BuildServiceProvider();
-
-        string[] licenses = provider.GetRequiredService<IBundleCatalog>().All.SelectMany(bundle => services.For(bundle.Name)).SelectMany(row => row.Licenses).Distinct().ToArray();
-
-        Assert.NotEmpty(licenses);
-        Assert.All(licenses, license => Assert.DoesNotContain("is not included", texts.Text(license)));
-    }
+    public void For_ABundleThatIsNotOfARecipe_HasNoRows()
+        => Assert.Empty(Create(Recipe("gimp@ubuntu-24.04-amd64").Object).For("old"));
 }

@@ -11,10 +11,10 @@ public sealed class BundleEngineTests : IDisposable
     private readonly Mock<IPaths> paths = new();
     private readonly Mock<IMachine> machine = new();
     private readonly Mock<IProcessRunner> runner = new();
-    private readonly Mock<IResources> resources = new();
+    private readonly Mock<IInstalledScripts> scripts = new();
     private readonly Mock<ILog> log = new();
-    private readonly Mock<IBundle> git = new();
-    private readonly Mock<IBundle> dev = new();
+    private readonly Mock<IScriptedBundle> git = new();
+    private readonly Mock<IScriptedBundle> dev = new();
     private readonly Mock<IBundleState> gitState = new();
     private readonly Mock<IBundleState> devState = new();
     private readonly List<(string Name, long? Limit, byte[] Bytes)> written = [];
@@ -27,16 +27,17 @@ public sealed class BundleEngineTests : IDisposable
         git.SetupGet(b => b.Description).Returns("Git");
         git.SetupGet(b => b.Target).Returns("Ubuntu 24.04");
         git.SetupGet(b => b.Requires).Returns([]);
-        git.SetupGet(b => b.Resumable).Returns([]);
         dev.SetupGet(b => b.Name).Returns("dev");
         dev.SetupGet(b => b.Description).Returns("Dev");
         dev.SetupGet(b => b.Target).Returns("Ubuntu 24.04");
         dev.SetupGet(b => b.Requires).Returns(["git"]);
-        dev.SetupGet(b => b.Resumable).Returns([]);
+        git.SetupGet(b => b.CanBuild).Returns(true);
+        dev.SetupGet(b => b.CanBuild).Returns(true);
         catalog.SetupGet(c => c.All).Returns([git.Object, dev.Object]);
         catalog.Setup(c => c.Get("git")).Returns(git.Object);
         catalog.Setup(c => c.Get("dev")).Returns(dev.Object);
         catalog.Setup(c => c.Get("nope")).Throws(new InvalidOperationException("unknown bundle 'nope'"));
+        catalog.Setup(c => c.Variants(It.IsAny<string>())).Returns([]);
         states.Setup(s => s.Get("git")).Returns(gitState.Object);
         states.Setup(s => s.Get("dev")).Returns(devState.Object);
         gitState.SetupGet(s => s.Directory).Returns(directory.Combine("state", "git"));
@@ -44,36 +45,35 @@ public sealed class BundleEngineTests : IDisposable
         paths.SetupGet(p => p.Staging).Returns(directory.Combine("staging"));
         paths.SetupGet(p => p.Unpack).Returns(directory.Path);
         paths.SetupGet(p => p.Bundles).Returns(directory.Combine("bundles"));
-        machine.SetupGet(m => m.IsLinux).Returns(true);
         machine.SetupGet(m => m.IsPrivileged).Returns(true);
         users.Setup(u => u.Normal()).Returns(["alice"]);
-        resources.Setup(r => r.Text("uninstall/prelude.sh")).Returns("PRELUDE\n");
         runner.Setup(r => r.Run(It.IsAny<ProcessCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ProcessResult(0, string.Empty, string.Empty));
-        foreach ((Mock<IBundle> bundle, Mock<IBundleState> state, string name) in new[] { (git, gitState, "git"), (dev, devState, "dev") })
+        foreach ((Mock<IBundleState> state, string name) in new[] { (gitState, "git"), (devState, "dev") })
         {
-            bundle.Setup(b => b.Script(It.IsAny<UninstallContext>())).Returns(() =>
-            {
-                UninstallScript script = new();
-                script.Remove($"/opt/{name}");
-                return script;
-            });
             state.Setup(s => s.PathOf("uninstall.sh")).Returns(directory.Combine("state", name, "uninstall.sh"));
         }
 
-        engine = new(catalog.Object, files.Object, archive.Object, states.Object, users.Object, paths.Object, machine.Object, runner.Object, resources.Object, new ByteSizes(), log.Object);
+        engine = new(catalog.Object, files.Object, archive.Object, states.Object, users.Object, paths.Object, machine.Object, runner.Object, scripts.Object, new ScriptDocuments(), new ByteSizes(), log.Object);
     }
 
     public void Dispose()
         => directory.Dispose();
 
-    private bool RanUninstall(ProcessCommand command, string name)
+    private bool RanLegacyUninstall(ProcessCommand command, string name)
         => command.FileName == "bash" && command.Arguments.SequenceEqual([directory.Combine("state", name, "uninstall.sh")]);
 
     private void OnUninstall(string name, Action action)
-        => runner.Setup(r => r.Run(It.Is<ProcessCommand>(command => RanUninstall(command, name)), It.IsAny<CancellationToken>())).Callback(action).ReturnsAsync(new ProcessResult(0, string.Empty, string.Empty));
+    {
+        IBundleState state = (name == "git" ? gitState : devState).Object;
+        scripts.Setup(s => s.IsRecorded(state)).Returns(true);
+        scripts.Setup(s => s.Run(state, "uninstall", null, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).Callback(action).Returns(Task.CompletedTask);
+    }
 
     private void VerifyUninstalled(string name, Times times)
-        => runner.Verify(r => r.Run(It.Is<ProcessCommand>(command => RanUninstall(command, name)), It.IsAny<CancellationToken>()), times);
+        => scripts.Verify(s => s.Run((name == "git" ? gitState : devState).Object, "uninstall", null, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), times);
+
+    private void VerifyLegacyUninstalled(string name, Times times)
+        => runner.Verify(r => r.Run(It.Is<ProcessCommand>(command => RanLegacyUninstall(command, name)), It.IsAny<CancellationToken>()), times);
 
     private BundleFile Bundle(string name, params int[] sizes)
     {
@@ -102,6 +102,7 @@ public sealed class BundleEngineTests : IDisposable
         BundleFile file = Bundle(name, sizes.Length == 0 ? [6] : sizes);
         files.Setup(f => f.Find(name)).Returns(file);
         archive.Setup(a => a.ReadInfo(file)).Returns(new BundleInfo { Name = name, Built = "2026-10-30T09:00:00" });
+        archive.Setup(a => a.IsSignedHere(file)).Returns(true);
         return file;
     }
 
@@ -195,7 +196,6 @@ public sealed class BundleEngineTests : IDisposable
     {
         HaveBuilt("git");
         archive.Setup(a => a.ReadChecksums(It.IsAny<BundleFile>())).Returns(new Dictionary<string, string> { ["a"] = "old" });
-        git.Setup(b => b.IsUnchanged(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
         git.Setup(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new BuildResult { Components = [] });
         archive.Setup(a => a.ComputeChecksums(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Dictionary<string, string> { ["a"] = "new" });
         SetupPack();
@@ -212,24 +212,11 @@ public sealed class BundleEngineTests : IDisposable
         Dictionary<string, string> same = new() { ["a"] = "same" };
         archive.Setup(a => a.ReadChecksums(It.IsAny<BundleFile>())).Returns(same);
         archive.Setup(a => a.ComputeChecksums(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(same);
-        git.Setup(b => b.IsUnchanged(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
         git.Setup(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new BuildResult { Components = [] });
 
         await engine.Build(["git"]);
 
         archive.Verify(a => a.Pack(It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<BundleInfo>(), It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task Build_UnchangedUpstream_SkipsDownloadingEntirely()
-    {
-        HaveBuilt("git");
-        archive.Setup(a => a.ReadChecksums(It.IsAny<BundleFile>())).Returns(new Dictionary<string, string>());
-        git.Setup(b => b.IsUnchanged(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
-
-        await engine.Build(["git"]);
-
-        git.Verify(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -256,11 +243,21 @@ public sealed class BundleEngineTests : IDisposable
     }
 
     [Fact]
-    public async Task Build_NotOnLinux_Throws()
+    public async Task Build_NotOnADebianBasedSystem_ThrowsAndSaysWhy()
     {
-        machine.SetupGet(m => m.IsLinux).Returns(false);
+        machine.SetupGet(m => m.DebianProblem).Returns("this computer runs fedora, which is not Debian or based on it");
 
-        await Assert.ThrowsAsync<PlatformNotSupportedException>(() => engine.Build(["git"]));
+        PlatformNotSupportedException error = await Assert.ThrowsAsync<PlatformNotSupportedException>(() => engine.Build(["git"]));
+
+        Assert.Contains("Debian-based Linux only: this computer runs fedora", error.Message);
+    }
+
+    [Fact]
+    public async Task Install_NotOnADebianBasedSystem_Throws()
+    {
+        machine.SetupGet(m => m.DebianProblem).Returns("dpkg or apt-get was not found");
+
+        await Assert.ThrowsAsync<PlatformNotSupportedException>(() => engine.Install(["git"], new()));
     }
 
     [Fact]
@@ -307,26 +304,8 @@ public sealed class BundleEngineTests : IDisposable
 
         await engine.Install(["git"], new());
 
-        git.Verify(b => b.Install(It.Is<InstallContext>(context => context.Users.SequenceEqual(new[] { "alice" })), It.IsAny<CancellationToken>()), Times.Once);
+        git.Verify(b => b.Install(It.IsAny<string>(), gitState.Object, It.Is<IReadOnlyList<string>>(users => users.SequenceEqual(new[] { "alice" })), It.IsAny<CancellationToken>()), Times.Once);
         gitState.Verify(s => s.Begin(It.Is<IEnumerable<string>>(accounts => accounts.SequenceEqual(new[] { "alice" }))), Times.Once);
-    }
-
-    [Theory]
-    [InlineData("Ubuntu 26.04", true)]
-    [InlineData("Ubuntu 24.04", false)]
-    [InlineData(null, false)]
-    public async Task Install_SystemOtherThanTheTarget_WarnsButStillInstalls(string? system, bool warns)
-    {
-        HaveBuilt("git");
-        gitState.SetupGet(s => s.IsInstalled).Returns(false);
-        machine.SetupGet(m => m.SystemName).Returns(system);
-        archive.Setup(a => a.Extract(It.IsAny<BundleFile>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        archive.Setup(a => a.Verify(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
-
-        await engine.Install(["git"], new());
-
-        log.Verify(l => l.Write(LogLevel.Warning, It.Is<string>(text => text.Contains("made for Ubuntu 24.04") && text.Contains("runs Ubuntu 26.04"))), warns ? Times.Once : Times.Never);
-        git.Verify(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -337,7 +316,7 @@ public sealed class BundleEngineTests : IDisposable
 
         await engine.Install(["git"], new());
 
-        git.Verify(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>()), Times.Never);
+        git.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
         log.Verify(l => l.Write(LogLevel.Info, It.Is<string>(text => text.Contains("reinstall git"))), Times.Once);
     }
 
@@ -359,8 +338,8 @@ public sealed class BundleEngineTests : IDisposable
             order.Add("uninstall git");
             gitState.SetupGet(s => s.IsInstalled).Returns(false);
         });
-        git.Setup(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>())).Callback(() => order.Add("install git")).Returns(Task.CompletedTask);
-        dev.Setup(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>())).Callback(() => order.Add("install dev")).Returns(Task.CompletedTask);
+        git.Setup(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).Callback(() => order.Add("install git")).Returns(Task.CompletedTask);
+        dev.Setup(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).Callback(() => order.Add("install dev")).Returns(Task.CompletedTask);
 
         await engine.Reinstall(["git", "dev"], new());
 
@@ -378,7 +357,7 @@ public sealed class BundleEngineTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => engine.Reinstall(["git"], new()));
 
         VerifyUninstalled("git", Times.Never());
-        git.Verify(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>()), Times.Never);
+        git.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -424,7 +403,7 @@ public sealed class BundleEngineTests : IDisposable
 
         await Assert.ThrowsAsync<InvalidDataException>(() => engine.Install(["git"], new()));
 
-        git.Verify(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>()), Times.Never);
+        git.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -435,7 +414,7 @@ public sealed class BundleEngineTests : IDisposable
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => engine.Install(["git"], new() { Confirm = _ => Task.FromResult(false) }));
 
-        git.Verify(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>()), Times.Never);
+        git.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -447,8 +426,8 @@ public sealed class BundleEngineTests : IDisposable
         devState.SetupGet(s => s.IsInstalled).Returns(false);
         archive.Setup(a => a.Verify(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         List<string> order = [];
-        git.Setup(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>())).Callback(() => order.Add("git")).Returns(Task.CompletedTask);
-        dev.Setup(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>())).Callback(() => order.Add("dev")).Returns(Task.CompletedTask);
+        git.Setup(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).Callback(() => order.Add("git")).Returns(Task.CompletedTask);
+        dev.Setup(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).Callback(() => order.Add("dev")).Returns(Task.CompletedTask);
 
         await engine.Install(["dev"], new());
 
@@ -465,6 +444,51 @@ public sealed class BundleEngineTests : IDisposable
 
         Assert.Contains("dev", error.Message);
         VerifyUninstalled("git", Times.Never());
+    }
+
+    [Fact]
+    public async Task Uninstall_BothTogether_WorksWhenTheCatalogHandsOutNewObjectsEachTime()
+    {
+        gitState.SetupGet(s => s.IsInstalled).Returns(true);
+        devState.SetupGet(s => s.IsInstalled).Returns(true);
+        gitState.SetupGet(s => s.Users).Returns([]);
+        devState.SetupGet(s => s.Users).Returns([]);
+        Mock<IBundle> freshDev = new();
+        freshDev.SetupGet(b => b.Name).Returns("dev");
+        freshDev.SetupGet(b => b.Requires).Returns(["git"]);
+        Mock<IBundle> freshGit = new();
+        freshGit.SetupGet(b => b.Name).Returns("git");
+        freshGit.SetupGet(b => b.Requires).Returns([]);
+        catalog.SetupGet(c => c.All).Returns([freshGit.Object, freshDev.Object]);
+        List<string> order = [];
+        OnUninstall("git", () => order.Add("git"));
+        OnUninstall("dev", () => order.Add("dev"));
+
+        await engine.Uninstall(["git", "dev"], new());
+
+        Assert.Equal(2, order.Count);
+    }
+
+    [Theory]
+    [InlineData(false, "dev@x needs git@x first, installing in this order: git@x, dev@x")]
+    [InlineData(true, null)]
+    public async Task Install_ABareName_SaysOnlyWhatElseHasToBeInstalledFirst(bool gitInstalled, string? expected)
+    {
+        git.SetupGet(b => b.Name).Returns("git@x");
+        dev.SetupGet(b => b.Name).Returns("dev@x");
+        catalog.Setup(c => c.Get("git@x")).Returns(git.Object);
+        catalog.Setup(c => c.Get("dev@x")).Returns(dev.Object);
+        states.Setup(s => s.Get("git@x")).Returns(gitState.Object);
+        states.Setup(s => s.Get("dev@x")).Returns(devState.Object);
+        gitState.SetupGet(s => s.IsInstalled).Returns(gitInstalled);
+        HaveBuilt("git@x");
+        HaveBuilt("dev@x");
+        List<string> said = [];
+        log.Setup(l => l.Write(LogLevel.Info, It.IsAny<string>())).Callback((LogLevel _, string text) => said.Add(text));
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => engine.Install(["dev"], new() { Confirm = _ => Task.FromResult(false) }));
+
+        Assert.Equal(expected is null ? [] : [expected], said);
     }
 
     [Fact]
@@ -531,39 +555,43 @@ public sealed class BundleEngineTests : IDisposable
     }
 
     [Fact]
-    public async Task Build_UnchangedAndAlreadyLaidOutForTheLimit_IsLeftAlone()
+    public async Task Build_SameContentAndAlreadyLaidOutForTheLimit_IsLeftAlone()
     {
         HaveBuilt("git", 1_000_000, 1_000_000, 300_000);
-        archive.Setup(a => a.ReadChecksums(It.IsAny<BundleFile>())).Returns(new Dictionary<string, string>());
-        git.Setup(b => b.IsUnchanged(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        Dictionary<string, string> same = new() { ["a"] = "1" };
+        archive.Setup(a => a.ReadChecksums(It.IsAny<BundleFile>())).Returns(same);
+        archive.Setup(a => a.ComputeChecksums(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(same);
+        git.Setup(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new BuildResult { Components = [] });
 
         await engine.Build(["git"], 1_000_000);
 
         files.Verify(f => f.Write(It.IsAny<string>(), It.IsAny<long?>(), It.IsAny<Func<Stream, Task>>(), It.IsAny<CancellationToken>()), Times.Never);
-        git.Verify(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task Build_UnchangedButNotLaidOutForTheLimit_CutsTheExistingFilesUpWithoutDownloading()
+    public async Task Build_SameContentButNotLaidOutForTheLimit_CutsTheExistingFilesUp()
     {
         BundleFile existing = HaveBuilt("git", 2_500_000);
-        archive.Setup(a => a.ReadChecksums(It.IsAny<BundleFile>())).Returns(new Dictionary<string, string>());
-        git.Setup(b => b.IsUnchanged(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        Dictionary<string, string> same = new() { ["a"] = "1" };
+        archive.Setup(a => a.ReadChecksums(It.IsAny<BundleFile>())).Returns(same);
+        archive.Setup(a => a.ComputeChecksums(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(same);
+        git.Setup(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new BuildResult { Components = [] });
         files.Setup(f => f.OpenRead(existing)).Returns(() => new MemoryStream("0123456789"u8.ToArray()));
         SetupPack();
 
         await engine.Build(["git"], 1_000_000);
 
-        git.Verify(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.Single(written, item => item.Limit == 1_000_000 && item.Bytes.SequenceEqual("0123456789"u8.ToArray()));
     }
 
     [Fact]
-    public async Task Build_UnchangedSplitBundleAndNoLimit_IsJoinedIntoOneFile()
+    public async Task Build_SameContentSplitBundleAndNoLimit_IsJoinedIntoOneFile()
     {
         BundleFile existing = HaveBuilt("git", 100, 100, 30);
-        archive.Setup(a => a.ReadChecksums(It.IsAny<BundleFile>())).Returns(new Dictionary<string, string>());
-        git.Setup(b => b.IsUnchanged(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        Dictionary<string, string> same = new() { ["a"] = "1" };
+        archive.Setup(a => a.ReadChecksums(It.IsAny<BundleFile>())).Returns(same);
+        archive.Setup(a => a.ComputeChecksums(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(same);
+        git.Setup(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new BuildResult { Components = [] });
         files.Setup(f => f.OpenRead(existing)).Returns(() => new MemoryStream(new byte[230]));
         SetupPack();
 
@@ -616,7 +644,7 @@ public sealed class BundleEngineTests : IDisposable
         await engine.Install(["git"], new());
 
         archive.Verify(a => a.Extract(parts, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
-        git.Verify(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>()), Times.Once);
+        git.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -628,7 +656,7 @@ public sealed class BundleEngineTests : IDisposable
 
         Assert.Contains("part 2 is missing", error.Message);
         Assert.Contains("all of its parts", error.Message);
-        git.Verify(b => b.Install(It.IsAny<InstallContext>(), It.IsAny<CancellationToken>()), Times.Never);
+        git.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -641,61 +669,377 @@ public sealed class BundleEngineTests : IDisposable
         Assert.Contains("git.bundle.001", error.Message);
     }
 
-    [Fact]
-    public async Task Install_RecordsTheUninstallScriptOfTheInstalledVersionBeforeMarkingItInstalled()
+    private void HaveLegacy(string name)
     {
-        HaveBuilt("git");
-        gitState.SetupGet(s => s.IsInstalled).Returns(false);
-        archive.Setup(a => a.Verify(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        List<string> order = [];
-        gitState.Setup(s => s.Write("uninstall.sh", It.IsAny<string>())).Callback(() => order.Add("script"));
-        gitState.Setup(s => s.Begin(It.IsAny<IEnumerable<string>>())).Callback(() => order.Add("begin"));
-
-        await engine.Install(["git"], new());
-
-        Assert.Equal(["script", "begin"], order);
-        gitState.Verify(s => s.Write("uninstall.sh", It.Is<string>(text => text.StartsWith("#!/bin/bash\n", StringComparison.Ordinal) && text.Contains("PRELUDE") && text.EndsWith("b_rm '/opt/git'\n", StringComparison.Ordinal))), Times.Once);
+        Mock<IBundleState> state = name == "git" ? gitState : devState;
+        LegacyBundle legacy = new(name);
+        catalog.SetupGet(c => c.All).Returns([legacy]);
+        catalog.Setup(c => c.Get(name)).Returns(legacy);
+        state.SetupGet(s => s.IsInstalled).Returns(true);
+        state.SetupGet(s => s.Users).Returns([]);
     }
 
     [Fact]
-    public async Task Uninstall_RunsTheScriptRecordedByTheInstallAndNotTheCurrentRulesOfTheBundle()
+    public async Task Uninstall_ABundleAnOlderBuildInstalled_RunsTheScriptThatInstallRecorded()
     {
-        gitState.SetupGet(s => s.IsInstalled).Returns(true);
-        gitState.SetupGet(s => s.Users).Returns([]);
+        HaveLegacy("git");
         gitState.Setup(s => s.Read("uninstall.sh")).Returns("#!/bin/bash\nrecorded\n");
 
         await engine.Uninstall(["git"], new());
 
-        VerifyUninstalled("git", Times.Once());
-        git.Verify(b => b.Script(It.IsAny<UninstallContext>()), Times.Never);
-        gitState.Verify(s => s.Write("uninstall.sh", It.IsAny<string>()), Times.Never);
+        VerifyLegacyUninstalled("git", Times.Once());
         gitState.Verify(s => s.End(), Times.Once);
     }
 
     [Fact]
-    public async Task Uninstall_AnInstallWithoutARecordedScript_UsesTheCurrentRulesAndSaysSo()
+    public async Task Uninstall_ABundleAnOlderBuildInstalledWithoutAScript_SaysWhatToDo()
     {
-        gitState.SetupGet(s => s.IsInstalled).Returns(true);
-        gitState.SetupGet(s => s.Users).Returns(["bob"]);
+        HaveLegacy("git");
 
-        await engine.Uninstall(["git"], new());
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.Uninstall(["git"], new()));
 
-        git.Verify(b => b.Script(It.Is<UninstallContext>(context => context.Users.SequenceEqual(new[] { "alice", "bob" }))), Times.Once);
-        gitState.Verify(s => s.Write("uninstall.sh", It.Is<string>(text => text.Contains("b_rm '/opt/git'"))), Times.Once);
-        VerifyUninstalled("git", Times.Once());
-        log.Verify(l => l.Write(LogLevel.Info, It.Is<string>(text => text.Contains("recorded no uninstall script"))), Times.Once);
+        Assert.Contains("recorded no uninstall script", error.Message);
+        gitState.Verify(s => s.End(), Times.Never);
+    }
+
+    [Fact]
+    public async Task Install_ABundleAnOlderBuildInstalled_CannotBeInstalledAgain()
+    {
+        HaveLegacy("git");
+        HaveBuilt("git");
+        gitState.SetupGet(s => s.IsInstalled).Returns(false);
+
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.Install(["git"], new()));
+
+        Assert.Contains("older Bundler build", error.Message);
     }
 
     [Fact]
     public async Task Uninstall_ScriptThatFails_KeepsTheInstallRecords()
     {
-        gitState.SetupGet(s => s.IsInstalled).Returns(true);
-        gitState.SetupGet(s => s.Users).Returns([]);
+        HaveLegacy("git");
         gitState.Setup(s => s.Read("uninstall.sh")).Returns("#!/bin/bash\nrecorded\n");
-        runner.Setup(r => r.Run(It.Is<ProcessCommand>(command => RanUninstall(command, "git")), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("script failed"));
+        runner.Setup(r => r.Run(It.Is<ProcessCommand>(command => RanLegacyUninstall(command, "git")), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("script failed"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => engine.Uninstall(["git"], new()));
 
         gitState.Verify(s => s.End(), Times.Never);
+    }
+
+    private Mock<IScriptedBundle> HaveRecipeBundle(Mock<IBundleState> state, bool canBuild = true)
+    {
+        Mock<IScriptedBundle> bundle = new();
+        bundle.SetupGet(b => b.Name).Returns("tool@target");
+        bundle.SetupGet(b => b.Description).Returns("Tool");
+        bundle.SetupGet(b => b.Target).Returns("Another System 1");
+        bundle.SetupGet(b => b.Requires).Returns([]);
+        bundle.SetupGet(b => b.CanBuild).Returns(canBuild);
+        catalog.SetupGet(c => c.All).Returns([git.Object, bundle.Object]);
+        catalog.Setup(c => c.Get("tool@target")).Returns(bundle.Object);
+        states.Setup(s => s.Get("tool@target")).Returns(state.Object);
+        state.SetupGet(s => s.Directory).Returns(directory.Combine("state", "tool@target"));
+        state.SetupGet(s => s.Users).Returns([]);
+        return bundle;
+    }
+
+    [Fact]
+    public async Task Install_ARecipeBundle_IsCheckedForCompatibilityAndGetsNoBashScript()
+    {
+        Mock<IBundleState> state = new();
+        Mock<IScriptedBundle> tool = HaveRecipeBundle(state);
+        HaveBuilt("tool@target");
+        archive.Setup(a => a.Verify(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        await engine.Install(["tool@target"], new());
+
+        tool.Verify(b => b.RequireCompatible(), Times.Once);
+        tool.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
+        state.Verify(s => s.Write(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        state.Verify(s => s.Begin(It.IsAny<IEnumerable<string>>()), Times.Once);
+        log.Verify(l => l.Write(LogLevel.Warning, It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Install_ARecipeBundleForAnotherSystem_ChangesNothing()
+    {
+        Mock<IBundleState> state = new();
+        Mock<IScriptedBundle> tool = HaveRecipeBundle(state);
+        HaveBuilt("tool@target");
+        tool.Setup(b => b.RequireCompatible()).Throws(new InvalidOperationException("wrong system"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.Install(["tool@target"], new()));
+
+        archive.Verify(a => a.Extract(It.IsAny<BundleFile>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        tool.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Reinstall_ARecipeBundleWhoseNewFileIsForAnotherSystem_RemovesNothing()
+    {
+        Mock<IBundleState> state = new();
+        Mock<IScriptedBundle> tool = HaveRecipeBundle(state);
+        HaveBuilt("tool@target");
+        state.SetupGet(s => s.IsInstalled).Returns(true);
+        scripts.Setup(s => s.IsRecorded(state.Object)).Returns(true);
+        tool.Setup(b => b.RequireCompatible()).Throws(new InvalidOperationException("wrong system"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.Reinstall(["tool@target"], new()));
+
+        scripts.Verify(s => s.Run(It.IsAny<IBundleState>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+        state.Verify(s => s.End(), Times.Never);
+    }
+
+    [Fact]
+    public async Task Uninstall_ARecipeBundle_RunsTheSavedInstallScriptAndForgetsTheRecords()
+    {
+        Mock<IBundleState> state = new();
+        HaveRecipeBundle(state);
+        state.SetupGet(s => s.IsInstalled).Returns(true);
+        scripts.Setup(s => s.IsRecorded(state.Object)).Returns(true);
+
+        await engine.Uninstall(["tool@target"], new());
+
+        scripts.Verify(s => s.Run(state.Object, "uninstall", null, It.Is<IReadOnlyList<string>>(accounts => accounts.SequenceEqual(new[] { "alice" })), It.IsAny<CancellationToken>()), Times.Once);
+        runner.Verify(r => r.Run(It.IsAny<ProcessCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        state.Verify(s => s.End(), Times.Once);
+    }
+
+    [Fact]
+    public async Task Uninstall_ARecipeBundleWhoseScriptFails_KeepsTheRecords()
+    {
+        Mock<IBundleState> state = new();
+        HaveRecipeBundle(state);
+        state.SetupGet(s => s.IsInstalled).Returns(true);
+        scripts.Setup(s => s.IsRecorded(state.Object)).Returns(true);
+        scripts.Setup(s => s.Run(state.Object, "uninstall", null, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("failed"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.Uninstall(["tool@target"], new()));
+
+        state.Verify(s => s.End(), Times.Never);
+    }
+
+    [Fact]
+    public async Task Uninstall_ARecipeBundleThatNeverSavedAScript_OnlyForgetsTheRecords()
+    {
+        Mock<IBundleState> state = new();
+        Mock<IScriptedBundle> tool = HaveRecipeBundle(state);
+        state.SetupGet(s => s.IsInstalled).Returns(true);
+
+        await engine.Uninstall(["tool@target"], new());
+
+        runner.Verify(r => r.Run(It.IsAny<ProcessCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        state.Verify(s => s.End(), Times.Once);
+    }
+
+    [Fact]
+    public async Task BuildAll_LeavesOutRecipeBundlesThatHaveNoRecipeHere()
+    {
+        Mock<IScriptedBundle> tool = HaveRecipeBundle(new(), canBuild: false);
+        files.Setup(f => f.Find("git")).Returns((BundleFile?)null);
+        git.Setup(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("stop here"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.Build(["all"]));
+
+        tool.Verify(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Build_ABareNameBuildsEveryVariantThatHasARecipe()
+    {
+        Mock<IScriptedBundle> first = new();
+        Mock<IScriptedBundle> second = new();
+        Mock<IScriptedBundle> withoutRecipe = new();
+        foreach ((Mock<IScriptedBundle> variant, string id, bool canBuild) in new[] { (first, "tool@linux-x64", true), (second, "tool@windows-x64", true), (withoutRecipe, "tool@linux-arm64", false) })
+        {
+            variant.SetupGet(b => b.Name).Returns(id);
+            variant.SetupGet(b => b.BaseName).Returns("tool");
+            variant.SetupGet(b => b.CanBuild).Returns(canBuild);
+            variant.SetupGet(b => b.Requires).Returns([]);
+            variant.Setup(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("built " + id));
+            catalog.Setup(c => c.Get(id)).Returns(variant.Object);
+            files.Setup(f => f.Find(id)).Returns((BundleFile?)null);
+        }
+
+        catalog.SetupGet(c => c.All).Returns([git.Object, first.Object, second.Object, withoutRecipe.Object]);
+        catalog.Setup(c => c.Variants("tool")).Returns([first.Object, second.Object, withoutRecipe.Object]);
+
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.Build(["tool"]));
+
+        Assert.Equal("built tool@linux-x64", error.Message);
+        first.Verify(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        catalog.Verify(c => c.Get("tool@windows-x64"), Times.Once);
+        catalog.Verify(c => c.Get("tool@linux-arm64"), Times.Never);
+    }
+
+    [Fact]
+    public async Task Build_SameContentNotSignedByThisComputer_WritesTheFileAgain()
+    {
+        BundleFile file = HaveBuilt("git");
+        archive.Setup(a => a.IsSignedHere(file)).Returns(false);
+        Dictionary<string, string> same = new() { ["a"] = "same" };
+        archive.Setup(a => a.ReadChecksums(It.IsAny<BundleFile>())).Returns(same);
+        archive.Setup(a => a.ComputeChecksums(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(same);
+        git.Setup(b => b.Build(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new BuildResult { Components = [] });
+        SetupPack();
+
+        await engine.Build(["git"]);
+
+        Assert.Single(written);
+    }
+
+    [Fact]
+    public async Task Install_AnUnverifiedBundle_WarnsAndInstallsWhenAccepted()
+    {
+        HaveUnverified("it is not signed");
+        string? question = null;
+
+        await engine.Install(["git"], new() { ConfirmUnverified = asked => Task.FromResult((question = asked) is not null) });
+
+        Assert.Contains("WARNING", question);
+        Assert.Contains("git: it is not signed.", question);
+        log.Verify(l => l.Write(LogLevel.Warning, It.Is<string>(text => text.Contains("git has no verified signature: it is not signed"))), Times.Once);
+        git.Verify(b => b.Install(It.IsAny<string>(), gitState.Object, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Install_AnUnverifiedBundleThatIsDeclined_ChangesNothing()
+    {
+        HaveUnverified("it is not signed");
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => engine.Install(["git"], new() { ConfirmUnverified = _ => Task.FromResult(false) }));
+
+        archive.Verify(a => a.Extract(It.IsAny<BundleFile>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Install_AnUnverifiedBundleWithNobodyToAsk_IsRefused()
+    {
+        HaveUnverified("it is not signed");
+
+        InvalidDataException error = await Assert.ThrowsAsync<InvalidDataException>(() => engine.Install(["git"], new()));
+
+        Assert.Contains("--allow-unverified", error.Message);
+        archive.Verify(a => a.Extract(It.IsAny<BundleFile>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Install_AnAcceptedUnverifiedBundleWhoseFilesDoNotMatch_IsStillRefused()
+    {
+        HaveUnverified("it is not signed");
+        archive.Setup(a => a.Verify(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(["payload/a"]);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => engine.Install(["git"], new() { ConfirmUnverified = _ => Task.FromResult(true) }));
+
+        git.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Install_AProblemThatOnlyShowsAfterUnpacking_IsNotCoveredByWhatWasAccepted()
+    {
+        HaveUnverified("it is not signed");
+        archive.Setup(a => a.SignatureProblem(It.IsAny<string>())).Returns("its signature does not match its content");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => engine.Install(["git"], new() { ConfirmUnverified = _ => Task.FromResult(true) }));
+
+        git.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Install_AnInstalledBundleWhoseFileIsNotSigned_IsSkippedWithoutAsking()
+    {
+        HaveUnverified("it is not signed");
+        gitState.SetupGet(s => s.IsInstalled).Returns(true);
+
+        await engine.Install(["git"], new());
+
+        git.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Reinstall_AnUnverifiedNewFileThatIsDeclined_RemovesNothing()
+    {
+        HaveUnverified("it is signed by a key this computer does not trust");
+        gitState.SetupGet(s => s.IsInstalled).Returns(true);
+        gitState.SetupGet(s => s.Users).Returns([]);
+        OnUninstall("git", () => { });
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => engine.Reinstall(["git"], new() { ConfirmUnverified = _ => Task.FromResult(false) }));
+
+        VerifyUninstalled("git", Times.Never());
+        gitState.Verify(s => s.End(), Times.Never);
+    }
+
+    [Fact]
+    public void List_TellsWhyASignatureDoesNotVerify()
+    {
+        HaveUnverified("it is not signed");
+        files.Setup(f => f.Find("dev")).Returns((BundleFile?)null);
+
+        IReadOnlyList<BundleStatus> list = engine.List();
+
+        Assert.Equal("it is not signed", list[0].SignatureWarning);
+        Assert.Null(list[1].SignatureWarning);
+    }
+
+    private void HaveUnverified(string problem)
+    {
+        BundleFile file = HaveBuilt("git");
+        archive.Setup(a => a.SignatureProblem(file)).Returns(problem);
+        archive.Setup(a => a.SignatureProblem(It.IsAny<string>())).Returns(problem);
+        archive.Setup(a => a.Verify(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+    }
+
+    [Fact]
+    public async Task Install_AnUnpackedBundleWhoseSignatureDoesNotMatch_RunsNothing()
+    {
+        HaveBuilt("git");
+        string? unpacked = null;
+        UnixFileMode mode = UnixFileMode.None;
+        archive.Setup(a => a.Extract(It.IsAny<BundleFile>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<BundleFile, string, CancellationToken>((_, folder, _) => (unpacked, mode) = (folder, File.GetUnixFileMode(folder)))
+            .Returns(Task.CompletedTask);
+        archive.Setup(a => a.SignatureProblem(It.IsAny<string>())).Returns("its signature does not match its content");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => engine.Install(["git"], new()));
+
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, mode);
+        Assert.False(Directory.Exists(unpacked));
+        git.Verify(b => b.Install(It.IsAny<string>(), It.IsAny<IBundleState>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public void Unusable_SaysWhyEachFileCannotBeInstalled()
+    {
+        BundleFile Named(string name)
+        {
+            BundleFile file = new() { Name = name, Paths = [name], Length = 1, Modified = DateTime.Now };
+            files.Setup(f => f.Find(name)).Returns(file);
+            return file;
+        }
+
+        Named("junk");
+        BundleFile old = Named("old");
+        BundleFile renamed = Named("renamed");
+        BundleFile unsigned = Named("tool@debian-amd64");
+        BundleFile fine = Named("fine@debian-amd64");
+        files.Setup(f => f.Find("parts")).Returns(fine with { Name = "parts", Problem = "part 2 is missing" });
+        files.Setup(f => f.Names()).Returns(["junk", "old", "renamed", "tool@debian-amd64", "fine@debian-amd64", "parts"]);
+        foreach (BundleFile file in new[] { old, renamed, unsigned, fine })
+        {
+            archive.Setup(a => a.ReadInfo(file)).Returns(new BundleInfo { Name = file.Name });
+        }
+
+        foreach (BundleFile file in new[] { renamed, unsigned, fine })
+        {
+            archive.Setup(a => a.ReadEntry(file, "manifest.json")).Returns("{}");
+        }
+
+        archive.Setup(a => a.SignatureProblem(unsigned)).Returns("it is not signed");
+        IReadOnlyList<UnusableFile> unusable = engine.Unusable();
+
+        Assert.Equal(["junk.bundle", "old.bundle", "renamed.bundle"], unusable.Select(file => file.File));
+        Assert.Contains("not a bundle file", unusable[0].Reason);
+        Assert.Contains("older Bundler build", unusable[1].Reason);
+        Assert.Contains("not a bundle id", unusable[2].Reason);
     }
 }

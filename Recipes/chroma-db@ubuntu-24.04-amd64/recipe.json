@@ -1,0 +1,99 @@
+{
+  "name": "chroma-db",
+  "description": "Store and search text by meaning on this computer: the ChromaDB vector database as a background service, with the Nomic embedding model for Ollama.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 32,
+  "requires": [
+    "ollama"
+  ],
+  "licenses": {
+    "0BSD": "assets/licenses/0BSD.txt",
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-2-Clause": "assets/licenses/BSD-2-Clause.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "CC0-1.0": "assets/licenses/CC0-1.0.txt",
+    "ISC": "assets/licenses/ISC.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "MIT": "assets/licenses/MIT.txt",
+    "MPL-2.0": "assets/licenses/MPL-2.0.txt",
+    "PSF-2.0": "assets/licenses/PSF-2.0.txt",
+    "Python-2.0": "assets/licenses/Python-2.0.txt",
+    "Zlib": "assets/licenses/Zlib.txt"
+  },
+  "services": [
+    {
+      "service": "ChromaDB",
+      "component": "chroma-db",
+      "description": "The vector database (a Rust server with a Python client), as wheels for Python 3.12.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Python packages",
+      "component": "python-packages",
+      "description": "The packages ChromaDB needs and the `ollama` Python client, as wheels (numpy, onnxruntime, pydantic, grpcio, tokenizers, uvicorn, opentelemetry, kubernetes, aiohttp and others); the license of each is in `python-licenses.tsv` inside the bundle.",
+      "licenses": [
+        "Apache-2.0",
+        "MIT",
+        "BSD-3-Clause",
+        "BSD-2-Clause",
+        "ISC",
+        "PSF-2.0",
+        "MPL-2.0",
+        "0BSD",
+        "Zlib",
+        "CC0-1.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Nomic embed text",
+      "component": "nomic-embed-text",
+      "description": "Text embedding model (v1.5, 137M parameters, F16, 274 MB) for Ollama, from Nomic AI.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Python virtual environments",
+      "component": "python-venv",
+      "description": "`python3.12-venv` with the pip and setuptools wheels it needs (Ubuntu 24.04 packages); installed only when missing.",
+      "licenses": [
+        "Python-2.0",
+        "MIT",
+        "Apache-2.0",
+        "BSD-3-Clause",
+        "MPL-2.0",
+        "ISC",
+        "LGPL-2.1"
+      ],
+      "usage": "Free use. The license differs per package."
+    }
+  ]
+}

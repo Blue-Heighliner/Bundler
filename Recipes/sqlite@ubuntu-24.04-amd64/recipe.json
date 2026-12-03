@@ -1,0 +1,87 @@
+{
+  "name": "sqlite",
+  "description": "Use SQLite databases from C# and look inside them with a graphical tool.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 65,
+  "requires": [
+    "dotnet"
+  ],
+  "licenses": {
+    "GPL-3.0": "assets/licenses/GPL-3.0.txt",
+    "MIT": "assets/licenses/MIT.txt",
+    "MPL-2.0": "assets/licenses/MPL-2.0.txt",
+    "Public-Domain": "assets/licenses/Public-Domain.txt"
+  },
+  "services": [
+    {
+      "service": "Microsoft.Data.Sqlite and EF Core SQLite",
+      "component": "Microsoft.Data.Sqlite",
+      "description": "ADO.NET provider, EF Core provider (Microsoft.EntityFrameworkCore.Sqlite and .Design) and the EF tool package dotnet-ef.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "SQLitePCLRaw",
+      "component": "SQLitePCLRaw.core",
+      "description": "Native SQLite for the .NET providers: the wrappers and the native SQLite builds.",
+      "licenses": [
+        "MIT",
+        "Public-Domain"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "System.Data.SQLite",
+      "component": "System.Data.SQLite",
+      "description": "Another SQLite provider, with System.Data.SQLite.Core 1.0.119.",
+      "licenses": [
+        "Public-Domain"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "sqlite-net-pcl",
+      "component": "sqlite-net-pcl",
+      "description": "SQLite wrapper.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "DB Browser for SQLite",
+      "component": "sqlitebrowser",
+      "description": "Graphical SQLite database tool (the Ubuntu 24.04 package).",
+      "licenses": [
+        "GPL-3.0",
+        "MPL-2.0"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

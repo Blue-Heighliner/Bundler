@@ -24,17 +24,24 @@ internal interface IMachine
     /// <summary>Gets the folder the application lives in.</summary>
     string ApplicationDirectory { get; }
 
-    /// <summary>Gets the name and version of the system this computer runs, such as <c>Ubuntu 24.04</c>, or <see langword="null" /> when it cannot be read.</summary>
-    string? SystemName { get; }
+    /// <summary>Gets the processor architecture by its dpkg name, such as <c>amd64</c>.</summary>
+    string Architecture { get; }
+
+    /// <summary>
+    /// Tells why Bundler cannot work on this computer: it works on Debian-based Linux only, which is a system whose <c>os-release</c>
+    /// says it is Debian or based on it, with <c>dpkg</c> and <c>apt-get</c> installed.
+    /// </summary>
+    /// <returns><see langword="null" /> when it can, otherwise the reason.</returns>
+    string? DebianProblem { get; }
+
+    /// <summary>Gets what this computer is, to compare with what a bundle needs.</summary>
+    SystemFacts Facts { get; }
 
     /// <summary>Gets the folder the app keeps its cache and install records in: <c>BlueHeighliner.Bundler</c> inside root's app data folder, because the app always runs as root.</summary>
     string DataDirectory { get; }
 
     /// <summary>Gets the variables a graphical program needs to reach the user's display (<c>DISPLAY</c>, <c>XAUTHORITY</c> and so on) that are set, so a copy of the app started as root can show its window.</summary>
     IReadOnlyDictionary<string, string> DisplayEnvironment { get; }
-
-    /// <summary>Gets the home folder of the user running the process.</summary>
-    string HomeDirectory { get; }
 
     /// <summary>
     /// Finds a program on the PATH.
@@ -66,8 +73,24 @@ internal sealed class Machine : IMachine
             : [Environment.ProcessPath ?? Environment.GetCommandLineArgs()[0]];
 
     /// <inheritdoc />
-    public string? SystemName
-        => File.Exists("/etc/os-release") ? SystemNameOf(File.ReadAllText("/etc/os-release")) : null;
+    public string Architecture
+        => System.Runtime.InteropServices.RuntimeInformation.OSArchitecture switch
+        {
+            System.Runtime.InteropServices.Architecture.X64 => "amd64",
+            System.Runtime.InteropServices.Architecture.Arm64 => "arm64",
+            System.Runtime.InteropServices.Architecture other => other.ToString().ToLowerInvariant(),
+        };
+
+    /// <inheritdoc />
+    public string? DebianProblem
+        => !IsLinux
+            ? "this is not Linux"
+            : !Facts.Lineage.Contains("debian") ? $"this computer runs {(Facts.Distribution ?? "an unknown distribution")}, which is not Debian or based on it"
+            : FindExecutable("dpkg") is null || FindExecutable("apt-get") is null ? "dpkg or apt-get was not found" : null;
+
+    /// <inheritdoc />
+    public SystemFacts Facts
+        => SystemOf(File.Exists("/etc/os-release") ? File.ReadAllText("/etc/os-release") : string.Empty, File.Exists("/proc/sys/kernel/osrelease") ? File.ReadAllText("/proc/sys/kernel/osrelease").Trim() : null);
 
     /// <inheritdoc />
     public string ApplicationDirectory => AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
@@ -84,18 +107,25 @@ internal sealed class Machine : IMachine
         .Where(pair => !string.IsNullOrEmpty(pair.Value))
         .ToDictionary(pair => pair.Name, pair => pair.Value!);
 
-    /// <inheritdoc />
-    public string HomeDirectory => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-
     /// <summary>
-    /// Reads the name and version out of the text of an <c>os-release</c> file.
+    /// Works out what a computer is from its <c>os-release</c> file and its kernel.
     /// </summary>
-    /// <param name="osRelease">The file's text.</param>
-    /// <returns>The name and version, such as <c>Ubuntu 24.04</c>, or <see langword="null" /> when either is missing.</returns>
-    public string? SystemNameOf(string osRelease)
+    /// <param name="osRelease">The text of <c>/etc/os-release</c>, or empty when there is none.</param>
+    /// <param name="kernel">The running kernel, or <see langword="null" /> when unknown.</param>
+    /// <returns>The facts.</returns>
+    public SystemFacts SystemOf(string osRelease, string? kernel)
     {
         Dictionary<string, string> fields = osRelease.Split('\n').Select(line => line.Split('=', 2)).Where(parts => parts.Length == 2).ToDictionary(parts => parts[0].Trim(), parts => parts[1].Trim().Trim('"'), StringComparer.Ordinal);
-        return fields.TryGetValue("NAME", out string? name) && fields.TryGetValue("VERSION_ID", out string? version) ? $"{name} {version}" : null;
+        string? version = fields.GetValueOrDefault("VERSION")?.Split(' ', 2)[0];
+        string? distribution = fields.GetValueOrDefault("ID")?.ToLowerInvariant();
+        return new()
+        {
+            Architecture = Architecture,
+            Distribution = distribution,
+            Lineage = [.. new[] { distribution }.Concat((fields.GetValueOrDefault("ID_LIKE") ?? string.Empty).ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries)).OfType<string>().Distinct()],
+            Release = version is { Length: > 0 } && char.IsDigit(version[0]) ? version : fields.GetValueOrDefault("VERSION_ID"),
+            Kernel = kernel,
+        };
     }
 
     /// <inheritdoc />

@@ -1,0 +1,104 @@
+{
+  "name": "podman",
+  "description": "Run containers without a background service or root access.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 80,
+  "requires": [],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": "Podman",
+      "component": "podman",
+      "description": "Container engine (`podman`, `golang-github-containers-common`).",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "conmon",
+      "component": "conmon",
+      "description": "Container monitor.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "netavark",
+      "component": "netavark",
+      "description": "Container network stack.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "aardvark-dns",
+      "component": "aardvark-dns",
+      "description": "Container DNS.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "crun",
+      "description": "OCI runtime.",
+      "licenses": [
+        "GPL-2.0",
+        "LGPL-2.1"
+      ],
+      "usage": "Free use.",
+      "component": "crun"
+    },
+    {
+      "service": "passt",
+      "description": "Rootless networking.",
+      "licenses": [
+        "GPL-2.0",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use.",
+      "component": "passt"
+    },
+    {
+      "service": "Rootless support",
+      "description": "uidmap, slirp4netns, catatonit and dbus-user-session; installed only when missing.",
+      "licenses": [
+        "GPL-2.0",
+        "MIT"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

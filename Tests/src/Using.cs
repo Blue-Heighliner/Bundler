@@ -1,6 +1,7 @@
 global using System.Diagnostics;
 global using System.Formats.Tar;
 global using System.IO.Compression;
+global using System.Net.Http.Headers;
 global using System.Text.RegularExpressions;
 global using System.Security.Cryptography;
 global using System.Text;
@@ -13,6 +14,8 @@ global using Avalonia.Interactivity;
 global using Avalonia.Media;
 global using Avalonia.VisualTree;
 global using BlueHeighliner.Bundler;
+global using BlueHeighliner.Bundler.RecipeKit;
+global using BlueHeighliner.Bundler.ScriptKit;
 global using Microsoft.Extensions.DependencyInjection;
 global using Moq;
 global using Xunit;

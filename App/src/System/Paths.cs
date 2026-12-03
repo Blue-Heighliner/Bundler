@@ -12,17 +12,14 @@ internal interface IPaths
     /// <summary>Gets the folder with the built bundle files.</summary>
     string Bundles { get; }
 
+    /// <summary>Gets the folder with the bundle recipes, <c>Recipes</c> next to the executable unless another was given. Only a build uses it, and it may not exist.</summary>
+    string Recipes { get; }
+
     /// <summary>Gets the build cache: downloads, the .NET SDKs used to mirror NuGet packages, apt state.</summary>
     string Cache { get; }
 
-    /// <summary>Gets the folder downloads are kept in between builds.</summary>
-    string Downloads { get; }
-
     /// <summary>Gets the folder a bundle is assembled in before it is packed into its file.</summary>
     string Staging { get; }
-
-    /// <summary>Gets the scratch folder for NuGet mirroring, outside any git repository.</summary>
-    string Scratch { get; }
 
     /// <summary>Gets the folder a bundle is unpacked in while it installs.</summary>
     string Unpack { get; }
@@ -30,12 +27,12 @@ internal interface IPaths
     /// <summary>Gets the folder that records what is installed.</summary>
     string State { get; }
 
-    /// <summary>Gets the offline NuGet feed folder.</summary>
-    string NuGetFeed { get; }
+    /// <summary>Gets the folder with this computer's signing key and the public keys it trusts.</summary>
+    string Keys { get; }
 }
 
 /// <inheritdoc />
-internal sealed class Paths(IMachine machine, string? bundles = null) : IPaths
+internal sealed class Paths(IMachine machine, string? bundles = null, string? recipes = null) : IPaths
 {
     /// <inheritdoc />
     public string Data { get; } = machine.DataDirectory;
@@ -44,16 +41,13 @@ internal sealed class Paths(IMachine machine, string? bundles = null) : IPaths
     public string Bundles { get; } = Path.GetFullPath(bundles ?? Path.Combine(machine.ApplicationDirectory, "Bundles"));
 
     /// <inheritdoc />
+    public string Recipes { get; } = Path.GetFullPath(recipes ?? Path.Combine(machine.ApplicationDirectory, "Recipes"));
+
+    /// <inheritdoc />
     public string Cache => Path.Combine(Data, "cache");
 
     /// <inheritdoc />
-    public string Downloads => Path.Combine(Cache, "downloads");
-
-    /// <inheritdoc />
     public string Staging => Path.Combine(Cache, "build");
-
-    /// <inheritdoc />
-    public string Scratch => "/var/tmp";
 
     /// <inheritdoc />
     public string Unpack => "/var/tmp";
@@ -62,5 +56,5 @@ internal sealed class Paths(IMachine machine, string? bundles = null) : IPaths
     public string State => Path.Combine(Data, "state");
 
     /// <inheritdoc />
-    public string NuGetFeed => "/opt/bundler/nuget-feed";
+    public string Keys => Path.Combine(Data, "keys");
 }

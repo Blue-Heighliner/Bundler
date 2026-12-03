@@ -1,15 +1,23 @@
-# Programs that are not Ubuntu packages
+# Programs that are not Debian packages
 
-Covers `PythonWheels`, `ToolInstaller` and `OllamaModelFiles`: how the `python`, `node`, `chroma-db` and `gemma` bundles carry what the Ubuntu archive does not provide. Everything is resolved or downloaded at build time and installs with no network.
+Covers `RecipePython`, `RecipeOllama`, `RecipeMarketplace`, `RecipeGitHub`, `RecipeWeb` (RecipeKit) and `ToolSetup`, `ArchiveToolScript`, `OllamaModels` (ScriptKit): how bundles carry what the archive does not provide. Everything is resolved or downloaded at build time and installs with no network.
+
+## Downloads
+
+`RecipeWeb` reads pages and downloads files through the cache, which keeps a file under its address and name (two programs may both call a file `LICENSE`): resumed when cut short, checked against the checksum the publisher states and hard-linked into the payload. `RecipeGitHub.Newest` takes the newest stable release whose tag matches a pattern and the assets wanted, with GitHub's own checksum.
 
 ## Python wheels
 
-`PythonWheels` runs `pip download` for the Python of the target system (3.12, CPython ABI, every glibc tag up to the target's 2.39) with `--only-binary`, so a package without a wheel fails the build instead of needing a compiler on the offline computer. Every wheel's `METADATA` gives its license (an SPDX expression, a short `License` field or the classifiers, with a few known spellings mapped to SPDX); `NuGetLicenses.IsPermissive` judges it and anything else is reported as REVIEW unless the package is in `licenses/reviewed-python.tsv`. The table is written into the bundle as `python-licenses.tsv`. The bundle installs the wheels into a virtual environment of its own with `pip install --no-index --find-links`, so nothing touches the system Python.
+`RecipePython` runs `pip download` for the Python of the target (3.12, every glibc tag up to the target's) with `--only-binary`, so a package without a wheel fails the build. The license of each wheel comes from its `METADATA` and is judged against the permissive list; the table goes into the bundle as `python-licenses.tsv`. The install puts the wheels into a virtual environment of its own with `pip install --no-index --find-links`, so nothing touches the system Python.
 
 ## Archive tools
 
-`ToolInstaller` unpacks an archive into `/opt/<program>/<version>` (dropping the archive's top folder, through a `.partial` folder that is renamed when complete) and links commands into `/usr/local/bin`. Versions sit next to each other; the newest folder is what counts as installed, and the decision logic (missing: install, older: replace by installing next to it, same: skip, newer: keep) lives in the bundle. A command that exists and is not a link into the program's folder is left alone and reported; a command whose file is not in the archive is skipped (Node.js 26 has no corepack). An uninstall removes the links that still point into the folder and the folder itself, and the program's folder when it is empty. The `python` bundle deliberately has no `python3` or `pip3` command: `python3` must stay the system's Python, which the operating system itself uses.
+`ToolSetup` unpacks an archive into `/opt/<program>/<version>` (through a `.partial` folder, dropping the archive's top folders as asked) and links commands into `/usr/local/bin`. Versions sit next to each other; the newest folder counts as installed, and the decision (missing: install, older: replace, same: skip, newer: keep) is `InstallDecisions`. A command that exists and is not a link into the program's folder is left alone and reported; a command whose file is not in the archive is skipped. An uninstall removes the links that still point into the folder and the folder. `ArchiveToolScript` is the whole install script of a program that is one archive (node, python, open-code). The `python` recipe has no `python3` or `pip3` command on purpose: `python3` must stay the system's Python.
 
 ## Ollama models
 
-`OllamaModelFiles` is the install of a model, and the uninstall steps for it, that a bundle carries (`ollama-models` and `model.info` in its payload), shared by the `gemma` and `chroma-db` bundles. Files are moved, not copied, when the payload and Ollama's folder are on one disk, and are checked against the SHA-256 in their names when they are copied. An identical model is skipped, a changed model of the same name replaces the old one and the files nothing uses any more are removed, and a model that was already there before the bundle is never removed by it.
+`RecipeOllama` downloads a model from the registry in parallel resumable chunks, checked against their SHA-256 and kept in the cache. `OllamaModels` installs it on the offline computer (`ollama-models` and `model.info` in the payload), shared by the `gemma` and `chroma-db` recipes. Files are moved when the payload and Ollama's folder are on one disk. An identical model is skipped, a changed one of the same name replaces the old one and the files nothing uses any more are removed, and a model that was there before the bundle is never removed by it.
+
+## VS Code extensions
+
+`RecipeMarketplace` asks the Marketplace for the newest stable release for linux-x64 of each extension, follows `extensionDependencies` and `extensionPack` and writes `extensions.tsv` in install order.

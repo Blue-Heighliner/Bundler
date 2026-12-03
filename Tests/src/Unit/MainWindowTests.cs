@@ -5,9 +5,9 @@ public sealed class MainWindowTests
     private readonly Mock<IMainViewModel> model = new();
     private readonly Mock<IDialogs> dialogs = new();
 
-    private MainWindow Show(BundleStanding state = BundleStanding.Available)
+    private MainWindow Show(BundleStanding state = BundleStanding.Available, string? signatureWarning = null)
     {
-        BundleRowViewModel row = new BundleRowViewModel(new BundleStatus { Name = "git", Description = "Git", Target = "Ubuntu 24.04", Requires = [], State = state, FileModified = new DateTime(2026, 10, 30, 9, 19, 0) }, [new ServiceRow("git", "2.56.0", "Source control", ["GPL-2.0", "MIT"], "Clear.")], false);
+        BundleRowViewModel row = new BundleRowViewModel(new BundleStatus { Name = "git", Description = "Git", Target = "Ubuntu 24.04", Requires = [], State = state, FileModified = new DateTime(2026, 10, 30, 9, 19, 0), SignatureWarning = signatureWarning }, [new ServiceRow("git", "2.56.0", "Source control", ["GPL-2.0", "MIT"], "Clear.", new Dictionary<string, string>())], false);
         model.SetupGet(m => m.Bundles).Returns([row]);
         model.SetupGet(m => m.Current).Returns(row);
         model.SetupGet(m => m.HasCurrent).Returns(true);
@@ -34,6 +34,80 @@ public sealed class MainWindowTests
         Assert.Equal(Color.Parse("#E2C08D"), ((ISolidColorBrush)badge.GetVisualDescendants().OfType<TextBlock>().First().Foreground!).Color);
         Assert.Contains("outdated", window.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
     }
+
+    [AvaloniaFact]
+    public void KeysButton_ShowsTheKeys()
+    {
+        MainWindow window = Show();
+        model.Setup(m => m.ManageKeys()).Returns(Task.CompletedTask);
+
+        FindButton(window, "Keys").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        model.Verify(m => m.ManageKeys(), Times.Once);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("it is not signed")]
+    public void Window_WarnsOfABundleWithoutAVerifiedSignature(string? problem)
+    {
+        MainWindow window = Show(signatureWarning: problem);
+        window.UpdateLayout();
+
+        Assert.Equal(problem is not null, window.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(path => path.Name == "Unverified").IsVisible);
+        Assert.Equal(problem is not null, window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "SignatureWarning").IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void KeysWindow_ShowsTheKeysAndPassesTheButtonsOn()
+    {
+        Mock<IKeysViewModel> keys = new();
+        KeyRowViewModel row = new(new TrustedKey { Name = "desk", Fingerprint = "f1" });
+        keys.SetupGet(k => k.Keys).Returns([row]);
+        keys.SetupGet(k => k.Message).Returns(string.Empty);
+        keys.Setup(k => k.Add()).Returns(Task.CompletedTask);
+        keys.Setup(k => k.Export()).Returns(Task.CompletedTask);
+        keys.Setup(k => k.Remove(row)).Returns(Task.CompletedTask);
+        KeysWindow window = new(keys.Object);
+        window.Show();
+        window.UpdateLayout();
+
+        foreach (string name in new[] { "Add", "Export", "Rename", "Remove" })
+        {
+            window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        Assert.Equal("desk", window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "KeyName").Text);
+        keys.Verify(k => k.Load(), Times.Once);
+        keys.Verify(k => k.Add(), Times.Once);
+        keys.Verify(k => k.Export(), Times.Once);
+        keys.Verify(k => k.Rename(row), Times.Once);
+        keys.Verify(k => k.Remove(row), Times.Once);
+
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Done").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(closed);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ConfirmDialog_ForARisk_MakesCancelTheDefault(bool risky)
+    {
+        ConfirmDialog dialog = new() { Question = "Install?", Risky = risky };
+
+        Button yes = dialog.FindControl<Button>("Yes")!;
+        Button no = dialog.FindControl<Button>("No")!;
+
+        Assert.Equal(!risky, yes.IsDefault);
+        Assert.Equal(risky, no.IsDefault);
+        Assert.Equal(risky ? "Install anyway" : "Yes", yes.Content);
+    }
+
+    [Fact]
+    public async Task Dialogs_WithoutAWindow_NeverAcceptARisk()
+        => Assert.False(await new Dialogs().ConfirmRisk("sure?"));
 
     [AvaloniaFact]
     public void Window_ShowsTheBundleRows()
@@ -212,5 +286,5 @@ public sealed class MainWindowTests
 
     [AvaloniaFact]
     public async Task Dialogs_WithoutAnOwner_Agree()
-        => Assert.True(await new Dialogs(Mock.Of<ILicenseTexts>()).Confirm("sure?"));
+        => Assert.True(await new Dialogs().Confirm("sure?"));
 }

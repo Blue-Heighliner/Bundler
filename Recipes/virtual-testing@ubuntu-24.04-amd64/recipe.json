@@ -1,0 +1,149 @@
+{
+  "name": "virtual-testing",
+  "description": "Test programs automatically on virtual X11 and Wayland screens: Xvfb, Openbox and Cage, with tools to type, click and take screenshots.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 96,
+  "requires": [],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "CC0-1.0": "assets/licenses/CC0-1.0.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "GPL-3.0": "assets/licenses/GPL-3.0.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "LGPL-3.0": "assets/licenses/LGPL-3.0.txt",
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": "Xvfb",
+      "component": "xvfb",
+      "description": "Virtual X11 screen (`xvfb`, from the X.Org server).",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "xauth",
+      "component": "xauth",
+      "description": "Keeps the X11 access keys that Xvfb needs.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "xdotool",
+      "component": "xdotool",
+      "description": "Types, clicks and moves windows on an X11 screen.",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "scrot",
+      "component": "scrot",
+      "description": "Screenshots of an X11 screen.",
+      "licenses": [
+        "MIT",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Openbox",
+      "component": "openbox",
+      "description": "A small window manager for the virtual X11 screen.",
+      "licenses": [
+        "GPL-2.0",
+        "GPL-3.0",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Cage",
+      "component": "cage",
+      "description": "A kiosk Wayland compositor that runs one program, also on a virtual (headless) screen.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "wtype",
+      "component": "wtype",
+      "description": "Types on a Wayland screen.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "wlrctl",
+      "component": "wlrctl",
+      "description": "Controls windows on a Wayland screen.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "grim",
+      "component": "grim",
+      "description": "Screenshots of a Wayland screen.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "ImageMagick",
+      "component": "imagemagick",
+      "description": "Converts and compares pictures (`convert`, `compare`, `identify`).",
+      "licenses": [
+        "Apache-2.0",
+        "GPL-2.0",
+        "LGPL-3.0"
+      ],
+      "usage": "Free use. The ImageMagick license is the Apache license with a preamble."
+    },
+    {
+      "service": "Libraries",
+      "description": "wlroots, libseat, Imlib2, libxcb parts and the other libraries these need; installed only when missing.",
+      "licenses": [
+        "MIT",
+        "LGPL-2.1",
+        "GPL-2.0",
+        "CC0-1.0",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use. The license differs per package."
+    }
+  ]
+}

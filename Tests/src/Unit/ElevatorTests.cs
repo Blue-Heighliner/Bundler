@@ -14,6 +14,7 @@ public sealed class ElevatorTests
         machine.SetupGet(m => m.SelfCommand).Returns(["/app/Bundler"]);
         machine.Setup(m => m.FindExecutable(It.IsAny<string>())).Returns("/usr/bin/x");
         paths.SetupGet(p => p.Bundles).Returns("/app/bundles");
+        paths.SetupGet(p => p.Recipes).Returns("/app/recipes");
         machine.SetupGet(m => m.DisplayEnvironment).Returns(new Dictionary<string, string> { ["DISPLAY"] = ":0" });
         runner.Setup(r => r.Run(It.IsAny<ProcessCommand>(), It.IsAny<CancellationToken>())).Callback<ProcessCommand, CancellationToken>((c, _) => command = c).ReturnsAsync(new ProcessResult(0, string.Empty, string.Empty));
         elevator = new(machine.Object, paths.Object, runner.Object, new LogFormat(), log.Object);
@@ -26,7 +27,7 @@ public sealed class ElevatorTests
 
         Assert.Equal("sudo", command!.FileName);
         Assert.True(command.Inherit);
-        Assert.Equal(["env", "DISPLAY=:0", "/app/Bundler", "install", "git", "--bundles", "/app/bundles"], command.Arguments);
+        Assert.Equal(["env", "DISPLAY=:0", "/app/Bundler", "install", "git", "--bundles", "/app/bundles", "--recipes", "/app/recipes"], command.Arguments);
     }
 
     [Fact]

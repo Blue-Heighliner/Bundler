@@ -1,0 +1,102 @@
+{
+  "name": "vs-code",
+  "description": "Edit code in VS Code with C# support, git history and a local AI coding assistant, all working without internet.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 24,
+  "requires": [
+    "git",
+    "dotnet",
+    "ollama"
+  ],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "CSharp-Extension-License": "assets/licenses/CSharp-Extension-License.txt",
+    "GitGraph-License": "assets/licenses/GitGraph-License.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "MIT": "assets/licenses/MIT.txt",
+    "VSCode-License": "assets/licenses/VSCode-License.txt"
+  },
+  "services": [
+    {
+      "service": "Visual Studio Code",
+      "component": "vs-code",
+      "description": "Code editor.",
+      "licenses": [
+        "VSCode-License"
+      ],
+      "usage": "Only to develop and test the organization's own applications, including inside its internal network. Must not be shared, published or offered to others."
+    },
+    {
+      "service": "C# extension",
+      "component": "ms-dotnettools.csharp",
+      "description": "C# language support in VS Code, with its Roslyn language server and debugger. The C# Dev Kit is left out on purpose, see below.",
+      "licenses": [
+        "CSharp-Extension-License"
+      ],
+      "usage": "Only with VS Code or Visual Studio, to develop and test the organization's own applications. Must not be shared outside the organization. The bundled debugger has its own Microsoft terms of the same kind."
+    },
+    {
+      "service": ".NET Install Tool",
+      "component": "ms-dotnettools.vscode-dotnet-runtime",
+      "description": "Lets the C# extension find the installed .NET (`ms-dotnettools.vscode-dotnet-runtime`).",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Git Graph",
+      "component": "mhutchie.git-graph",
+      "description": "Commit graph view in VS Code (`mhutchie.git-graph`).",
+      "licenses": [
+        "GitGraph-License"
+      ],
+      "usage": "MIT with an added sentence: \"Permission is NOT GRANTED to publish, distribute, sublicense, and/or sell derivative works\". Use, copy, modify and merge are allowed. Do not distribute modified copies outside the organization."
+    },
+    {
+      "service": "Cline",
+      "component": "saoudrizwan.claude-dev",
+      "description": "Coding agent for VS Code that works through the local Ollama (`saoudrizwan.claude-dev`). Its cloud sign-in and hosted models are not used.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Support libraries",
+      "description": "xdg-utils and ca-certificates for VS Code; installed only when missing.",
+      "licenses": [
+        "GPL-2.0",
+        "LGPL-2.1",
+        "MIT",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

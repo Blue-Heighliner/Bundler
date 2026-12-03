@@ -6,13 +6,16 @@
 //
 //   dotnet run Scripts/Chroot.cs create                 build the chroot (once, about a minute)
 //   dotnet run Scripts/Chroot.cs sync [BUNDLE...]       copy the published app and the file of each given bundle (hard links when the disks match, otherwise copies, taken from
-//                                                       the repo's Bundles/ folder) into the chroot, next to the app in /srv/bundler
+//                                                       the repo's Bundles/ folder) into the chroot, next to the app in /srv/bundler, and trust this computer's signing
+//                                                       key there so the bundles built here install
 //   dotnet run Scripts/Chroot.cs run 'COMMAND'          run a shell command in the chroot as root, in /srv/bundler
 //   dotnet run Scripts/Chroot.cs user 'COMMAND'         the same as the test user "tester"
 //   dotnet run Scripts/Chroot.cs destroy                delete the chroot
 //
 // BUNDLER_TEST_PUBLISH is the folder `dotnet publish App/App.csproj -r linux-x64 -o <folder>` wrote (default /tmp/bundler-publish).
-// BUNDLER_TEST_RELEASE is the Ubuntu release `create` builds the chroot from (default noble, 24.04).
+// BUNDLER_TEST_RELEASE is the release `create` builds the chroot from (default noble, Ubuntu 24.04; bookworm for Debian 12).
+// BUNDLER_TEST_MIRROR is the archive it downloads from (default http://archive.ubuntu.com/ubuntu; http://deb.debian.org/debian for Debian).
+// BUNDLER_TEST_KEYRING is the keyring that signs it, when the host does not have the right one.
 // BUNDLER_TEST_ROOT is the chroot folder (default /var/tmp/bundler-test/rootfs, always under /var/tmp or /tmp): use /var/tmp/usb-target/work, which
 // `dotnet run Scripts/UsbTarget.cs reset` makes, to test on the system the installer USB drive installs.
 // BUNDLER_TEST_NONET=1 runs commands without any network, like the real target.
@@ -20,6 +23,8 @@
 using Markwardt.ScriptUtilities;
 
 string release = Environment.GetEnvironmentVariable("BUNDLER_TEST_RELEASE") ?? "noble";
+string mirror = Environment.GetEnvironmentVariable("BUNDLER_TEST_MIRROR") ?? "http://archive.ubuntu.com/ubuntu";
+string? keyring = Environment.GetEnvironmentVariable("BUNDLER_TEST_KEYRING");
 string root = Environment.GetEnvironmentVariable("BUNDLER_TEST_ROOT") ?? "/var/tmp/bundler-test/rootfs";
 if (!root.StartsWith("/var/tmp/") && !root.StartsWith("/tmp/"))
 {
@@ -34,7 +39,7 @@ switch (command)
 {
     case "create":
         (await Script.Run(true, "sudo", "mkdir", "-p", Path.GetDirectoryName(root)!)).Verify();
-        (await Script.Run(true, "sudo", "mmdebstrap", "--variant=important", "--include=apt,passwd,util-linux,debconf,sudo,xauth,ca-certificates,polkitd", release, root, "http://archive.ubuntu.com/ubuntu")).Verify();
+        (await Script.Run(true, "sudo", ["mmdebstrap", "--variant=important", "--include=apt,passwd,util-linux,debconf,sudo,xauth,ca-certificates,polkitd", .. keyring is null ? (string[])[] : [$"--keyring={keyring}"], release, root, mirror])).Verify();
         (await Enter("useradd -m -s /bin/bash tester; id tester", "root")).Verify();
         return 0;
     case "sync":
@@ -55,7 +60,8 @@ switch (command)
             (await Script.Run(true, "sudo", "sh", "-c", "ln \"$1\" \"$2\" 2>/dev/null || cp \"$1\" \"$2\"", "_", Path.GetFullPath(newest), $"{target}/{Path.GetFileName(newest)}")).Verify();
         }
 
-        return 0;
+        (await Script.Run(true, "sudo", $"{publish}/Bundler", "key", "export", $"{root}/srv/bundler/signing-key.pub.pem")).Verify();
+        return (await Enter("./Bundler key trust -y signing-key.pub.pem", "root")).ExitCode;
     case "run" when arguments.Length > 1:
         return (await Enter(arguments[1], "root")).ExitCode;
     case "user" when arguments.Length > 1:

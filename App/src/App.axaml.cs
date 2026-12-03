@@ -10,6 +10,9 @@ internal sealed partial class App : Application
     /// <summary>Gets the folder with the bundle files, or <see langword="null" /> for <c>Bundles</c> next to the executable.</summary>
     public string? BundlesDirectory { get; init; }
 
+    /// <summary>Gets the folder with the bundle recipes, or <see langword="null" /> for <c>Recipes</c> next to the executable.</summary>
+    public string? RecipesDirectory { get; init; }
+
     /// <inheritdoc />
     public override void Initialize()
         => AvaloniaXamlLoader.Load(this);
@@ -21,10 +24,11 @@ internal sealed partial class App : Application
         {
             services = new ServiceCollection()
                 .AddSingleton<IObservableLog, ObservableLog>()
-                .AddBundler(provider => provider.GetRequiredService<IObservableLog>(), BundlesDirectory)
+                .AddBundler(provider => provider.GetRequiredService<IObservableLog>(), BundlesDirectory, RecipesDirectory)
                 .AddSingleton<IUiDispatcher, UiDispatcher>()
                 .AddSingleton<IDialogs, Dialogs>()
                 .AddSingleton<IBundleServices, BundleServices>()
+                .AddSingleton<IKeysViewModel, KeysViewModel>()
                 .AddSingleton<IMainViewModel, MainViewModel>()
                 .BuildServiceProvider();
             desktop.MainWindow = new MainWindow(services.GetRequiredService<IMainViewModel>(), services.GetRequiredService<IDialogs>());

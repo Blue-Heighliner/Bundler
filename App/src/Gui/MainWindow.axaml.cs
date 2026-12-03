@@ -27,6 +27,7 @@ internal sealed partial class MainWindow : Window
         Button("Refresh").Click += async (_, _) => await model.Refresh();
         Button("Cancel").Click += (_, _) => model.Cancel();
         Button("ClearLog").Click += (_, _) => model.ClearLog();
+        Button("Keys").Click += async (_, _) => await model.ManageKeys();
         model.Log.CollectionChanged += (_, _) => ScrollLog();
         Opened += async (_, _) => await model.Start();
     }

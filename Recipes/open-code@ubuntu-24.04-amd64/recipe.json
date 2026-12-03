@@ -1,0 +1,27 @@
+{
+  "name": "open-code",
+  "description": "Let an AI agent work on code from the command line with models that run on this computer: OpenCode.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "order": 35,
+  "requires": [
+    "git"
+  ],
+  "licenses": {
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": "OpenCode",
+      "component": "open-code",
+      "description": "AI coding agent (a single self-contained program).",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

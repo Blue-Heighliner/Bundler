@@ -30,10 +30,11 @@
           <ListBox Name="List" Grid.Row="1" ItemsSource="{Binding Bundles}" SelectedItem="{Binding Current}" IsEnabled="{Binding !IsBusy}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="app:BundleRowViewModel">
-                <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="26">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" MinHeight="26">
                   <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,10,0" TextTrimming="CharacterEllipsis" />
-                  <Border Grid.Column="2" Classes="badge" Tag="{Binding Kind}" HorizontalAlignment="Right">
+                  <Path Grid.Column="2" Name="Unverified" Classes="lineIcon warningIcon" Data="{StaticResource WarningIconGeometry}" Width="14" Height="13" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding IsUnverified}" ToolTip.Tip="{Binding SignatureWarning}" />
+                  <Border Grid.Column="3" Classes="badge" Tag="{Binding Kind}" HorizontalAlignment="Right">
                     <TextBlock Text="{Binding Badge}" />
                   </Border>
                 </Grid>
@@ -47,17 +48,20 @@
 
       <Grid Grid.Column="2" RowDefinitions="Auto,*">
         <Border Grid.Row="0" Classes="topbar" Padding="12,0,0,0" PointerPressed="OnTopBarPointerPressed">
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="0,8">
+          <Grid ColumnDefinitions="*,Auto">
+            <WrapPanel Grid.Column="0" ItemSpacing="8" LineSpacing="8" Margin="0,8">
             <Button Name="Build" Classes="primary" Content="Build" ToolTip.Tip="Download the latest versions into a bundle file (online computer)" IsEnabled="{Binding CanBuild}" />
             <Button Name="Install" Classes="primary" Content="Install" ToolTip.Tip="Install the bundle file from the bundles folder (offline computer)" IsEnabled="{Binding CanInstall}" />
             <Button Name="Uninstall" Content="Uninstall" IsEnabled="{Binding CanInstall}" />
             <Button Name="Reinstall" Content="Reinstall" ToolTip.Tip="Uninstall the ticked bundles that are installed, then install them from their files" IsEnabled="{Binding CanInstall}" />
             <Button Name="Cancel" Classes="danger" Content="Cancel" IsEnabled="{Binding IsBusy}" />
-            <TextBlock Text="Max file size" Classes="muted" VerticalAlignment="Center" Margin="14,0,0,0" />
-            <TextBox Name="MaxSize" Width="96" VerticalAlignment="Center" PlaceholderText="No limit" Text="{Binding MaxSize}" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Build only: no bundle file gets bigger than this (for example 4G or 700M); a bigger bundle is cut into parts of exactly this size, which an install reads like one file. Empty: one file." />
+            <Button Name="Keys" Content="Keys" ToolTip.Tip="The trusted keys that bundle signatures are verified with" IsEnabled="{Binding !IsBusy}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="6,0,0,0">
+              <TextBlock Text="Max file size" Classes="muted" VerticalAlignment="Center" />
+              <TextBox Name="MaxSize" Width="96" VerticalAlignment="Center" PlaceholderText="No limit" Text="{Binding MaxSize}" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Build only: no bundle file gets bigger than this (for example 4G or 700M); a bigger bundle is cut into parts of exactly this size, which an install reads like one file. Empty: one file." />
             </StackPanel>
-            <app:WindowControlsView Grid.Column="2" />
+            </WrapPanel>
+            <app:WindowControlsView Grid.Column="1" Height="45" VerticalAlignment="Top" />
           </Grid>
         </Border>
 
@@ -74,9 +78,15 @@
                   <Border Classes="badge" Tag="{Binding Current.Kind}">
                     <TextBlock Text="{Binding Current.Badge}" />
                   </Border>
+                  <Border Classes="badge" Tag="Unverified" IsVisible="{Binding Current.IsUnverified}">
+                    <TextBlock Text="unverified" />
+                  </Border>
                 </StackPanel>
                 <TextBlock Text="{Binding Current.Description}" Classes="muted" TextWrapping="Wrap" />
               </StackPanel>
+              <Border Name="SignatureWarning" Background="#4D8A5A00" CornerRadius="2" Padding="10,8" IsVisible="{Binding Current.IsUnverified}">
+                <TextBlock Text="{Binding Current.SignatureWarning}" TextWrapping="Wrap" />
+              </Border>
               <Grid ColumnDefinitions="110,*" RowDefinitions="28,28,28" Margin="0,4,0,0">
                 <TextBlock Grid.Row="0" Text="Target" Classes="muted" VerticalAlignment="Center" />
                 <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Current.Target}" VerticalAlignment="Center" />

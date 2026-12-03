@@ -1,0 +1,57 @@
+{
+  "name": "a2000",
+  "description": "Makes the NVIDIA RTX A2000 graphics card work for the display and for running AI models.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64",
+    "kernel": "7.0.0-31"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 15,
+  "requires": [],
+  "licenses": {
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "MIT": "assets/licenses/MIT.txt",
+    "NVIDIA-Driver-License": "assets/licenses/NVIDIA-Driver-License.txt"
+  },
+  "services": [
+    {
+      "service": "NVIDIA driver",
+      "component": "nvidia-driver",
+      "description": "Userspace driver for the display and for compute (`nvidia-driver-580-open`, libnvidia-*, `nvidia-utils` with `nvidia-smi`, firmware).",
+      "licenses": [
+        "NVIDIA-Driver-License"
+      ],
+      "usage": "Only on infrastructure the organization owns or leases, and only with NVIDIA hardware (an RTX A2000 qualifies). Binaries must stay unmodified. Must not be distributed outside the organization. Section 16 requires notices when it is delivered to the U.S. Government."
+    },
+    {
+      "service": "Open kernel modules",
+      "component": "nvidia-modules",
+      "description": "Prebuilt GPU kernel modules for the kernel in the bundle id (`linux-modules-nvidia-580-open`), signed by Canonical Ltd. Kernel Module Signing. DKMS (a dependency of the driver) finds the same module version already in place and does not replace it.",
+      "licenses": [
+        "MIT",
+        "GPL-2.0"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

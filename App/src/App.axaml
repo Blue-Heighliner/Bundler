@@ -105,6 +105,9 @@
       <Setter Property="Fill" Value="Transparent" />
       <Setter Property="Stretch" Value="Uniform" />
     </Style>
+    <Style Selector="Path.lineIcon.warningIcon">
+      <Setter Property="Stroke" Value="{DynamicResource GitModified}" />
+    </Style>
     <Style Selector="Button.icon:pointerover Path.lineIcon">
       <Setter Property="Stroke" Value="{DynamicResource Text}" />
     </Style>
@@ -178,6 +181,8 @@
     <Style Selector="Border.badge[Tag=Installed] TextBlock"><Setter Property="Foreground" Value="{DynamicResource GitAdded}" /></Style>
     <Style Selector="Border.badge[Tag=Outdated]"><Setter Property="Background" Value="#33E2C08D" /></Style>
     <Style Selector="Border.badge[Tag=Outdated] TextBlock"><Setter Property="Foreground" Value="{DynamicResource GitModified}" /></Style>
+    <Style Selector="Border.badge[Tag=Unverified]"><Setter Property="Background" Value="#33E2C08D" /></Style>
+    <Style Selector="Border.badge[Tag=Unverified] TextBlock"><Setter Property="Foreground" Value="{DynamicResource GitModified}" /></Style>
 
     <Style Selector="Border.topbar">
       <Setter Property="Background" Value="{DynamicResource Elevated}" />
@@ -227,6 +232,7 @@
       <SolidColorBrush x:Key="StateAvailable" Color="#569CD6" />
       <SolidColorBrush x:Key="GitAdded" Color="#73C991" />
       <SolidColorBrush x:Key="GitModified" Color="#E2C08D" />
+      <Geometry x:Key="WarningIconGeometry">M7,1 L13,12 L1,12 Z M7,5 L7,8.5 M7,10 L7,10.5</Geometry>
       <Geometry x:Key="RefreshIconGeometry">M12,7 A5,5 0 1 1 10.5,3.5 M11,0.8 L11,4 L7.8,4</Geometry>
       <Geometry x:Key="SelectAllIconGeometry">M1.5,3.5 L3,5 L5.5,2 M1.5,9.5 L3,11 L5.5,8 M8,4 L13,4 M8,10 L13,10</Geometry>
       <Geometry x:Key="SelectNoneIconGeometry">M1.5,2 L5.5,2 L5.5,6 L1.5,6 Z M1.5,8 L5.5,8 L5.5,12 L1.5,12 Z M8,4 L13,4 M8,10 L13,10</Geometry>

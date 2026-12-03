@@ -1,0 +1,81 @@
+{
+  "name": "avalonia",
+  "description": "Build cross-platform desktop apps in C# with Avalonia, with project templates.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "order": 50,
+  "requires": [
+    "dotnet"
+  ],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": "Avalonia",
+      "component": "Avalonia",
+      "description": "Cross-platform UI framework: Avalonia, .Desktop, .Themes.Fluent, .Themes.Simple, .Fonts.Inter, .Controls.DataGrid, .Controls.ColorPicker, .Skia, .X11, .Win32, .Native, .FreeDesktop, .Markup.Xaml.Loader, .Remote.Protocol, .Headless, .Headless.XUnit.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Avalonia.Templates",
+      "component": "Avalonia.Templates",
+      "description": "`dotnet new` templates, modified as described above.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Avalonia.Angle.Windows.Natives",
+      "description": "ANGLE graphics library for Windows.",
+      "licenses": [
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "CommunityToolkit.Mvvm",
+      "component": "CommunityToolkit.Mvvm",
+      "description": "MVVM helpers.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Tmds.DBus.Protocol",
+      "component": "Tmds.DBus.Protocol",
+      "description": "D-Bus protocol library.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Avalonia add-ons",
+      "description": "Text editor control, behaviors, icons, themes and dialogs (AvaloniaEdit, Xaml.Behaviors.Avalonia, Projektanker.Icons.Avalonia, Material.Icons.Avalonia, FluentAvaloniaUI, Semi.Avalonia, DialogHost.Avalonia).",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "xunit v3 (3.x line)",
+      "component": "xunit.v3",
+      "description": "The xunit v3 packages (`xunit.v3`, `.core.mtp-v1`, `.assert`, `.common`, `.extensibility.core`, `.runner.*`, `.mtp-v1`) and `xunit.runner.visualstudio` 3.1.5, because `Avalonia.Headless.XUnit` needs the 3.x line and fails at test discovery with the 4.x one that the `xunit` bundle brings. A project that tests Avalonia windows references `xunit.v3` 3.2.2.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

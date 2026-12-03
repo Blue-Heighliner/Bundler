@@ -4,12 +4,14 @@ public sealed class CommandLineTests
 {
     private readonly Mock<IBundleEngine> engine = new();
     private readonly Mock<ILog> log = new();
+    private readonly Mock<IBundleSigning> signing = new();
     private readonly CommandLine commandLine;
 
     public CommandLineTests()
     {
         engine.Setup(e => e.List()).Returns([new BundleStatus { Name = "git", Description = "Git", Target = "Ubuntu 24.04", Requires = [], State = BundleStanding.Available, FileModified = new DateTime(2026, 10, 30, 9, 19, 0) }]);
-        commandLine = new(engine.Object, new ByteSizes(), log.Object);
+        engine.Setup(e => e.Unusable()).Returns([]);
+        commandLine = new(engine.Object, signing.Object, new ByteSizes(), log.Object);
     }
 
     [Fact]
@@ -233,4 +235,162 @@ public sealed class CommandLineTests
         Assert.Contains("2026-10-30 09:19 (7 parts)", output.ToString());
         Assert.Contains("(3 parts) INCOMPLETE", output.ToString());
     }
+
+    [Fact]
+    public async Task List_NamesTheFilesThatCannotBeInstalledAndWhy()
+    {
+        engine.Setup(e => e.Unusable()).Returns([new() { File = "git.bundle", Reason = "an older Bundler build made it" }, new() { File = "node.bundle", Reason = "an older Bundler build made it" }]);
+
+        string output = await Output(["list"], 0);
+
+        Assert.Contains("cannot be installed", output);
+        Assert.Single(Regex.Matches(output, "An older Bundler build made it"));
+        Assert.Contains("git.bundle", output);
+        Assert.Contains("node.bundle", output);
+    }
+
+    [Fact]
+    public async Task List_WithNoBundlesButOldFiles_StillNamesTheFiles()
+    {
+        engine.Setup(e => e.List()).Returns([]);
+        engine.Setup(e => e.Unusable()).Returns([new() { File = "git.bundle", Reason = "made by an older Bundler build" }]);
+
+        string output = await Output(["list"], 0);
+
+        Assert.Contains("BUNDLE FILE", output);
+        Assert.Contains("git.bundle", output);
+    }
+
+    [Fact]
+    public async Task Key_ListsTheTrustedKeysByName()
+    {
+        signing.Setup(s => s.Trusted()).Returns([new() { Name = "desk", Fingerprint = "f1", IsOwn = true }, new() { Name = "laptop", Fingerprint = "f2" }]);
+
+        string output = await Output(["key"], 0);
+
+        Assert.Contains("desk    f1  (this computer's)", output);
+        Assert.Contains("laptop  f2", output);
+    }
+
+    [Fact]
+    public async Task KeyExport_WritesThePublicKeyAndShowsItsNameAndFingerprint()
+    {
+        using TempDirectory directory = new();
+        signing.Setup(s => s.PublicKey()).Returns("PUBLIC");
+        signing.Setup(s => s.Read("PUBLIC")).Returns(new TrustedKey { Name = "desk", Fingerprint = "f1" });
+
+        string output = await Output(["key", "export", directory.Combine("key.pem")], 0);
+
+        Assert.Equal("PUBLIC", File.ReadAllText(directory.Combine("key.pem")));
+        Assert.Contains("desk", output);
+        Assert.Contains("f1", output);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("office")]
+    public async Task KeyTrust_WithYes_TrustsTheKeyInTheFile(string? name)
+    {
+        using TempDirectory directory = new();
+        signing.Setup(s => s.Read("PUBLIC")).Returns(new TrustedKey { Name = "desk", Fingerprint = "f1" });
+        signing.Setup(s => s.Trust("PUBLIC", name)).Returns(new TrustedKey { Name = name ?? "desk", Fingerprint = "f1" });
+        string file = directory.Write("key.pem", "PUBLIC");
+
+        string output = await Output(name is null ? ["key", "trust", "-y", file] : ["key", "trust", "-y", file, name], 0);
+
+        signing.Verify(s => s.Trust("PUBLIC", name), Times.Once);
+        Assert.Contains($"Trusted {name ?? "desk"}", output);
+    }
+
+    [Fact]
+    public async Task KeyTrust_Declined_TrustsNothing()
+    {
+        using TempDirectory directory = new();
+        signing.Setup(s => s.Read("PUBLIC")).Returns(new TrustedKey { Name = "desk", Fingerprint = "f1" });
+        TextReader original = Console.In;
+        Console.SetIn(new StringReader("n\n"));
+        try
+        {
+            await Output(["key", "trust", directory.Write("key.pem", "PUBLIC")], 1);
+        }
+        finally
+        {
+            Console.SetIn(original);
+        }
+
+        signing.Verify(s => s.Trust(It.IsAny<string>(), It.IsAny<string?>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("desk", 0)]
+    [InlineData("DESK", 0)]
+    [InlineData("f1", 0)]
+    [InlineData("nobody", 1)]
+    [InlineData("twin", 1)]
+    public async Task KeyUntrust_TakesANameOrAFingerprint(string which, int code)
+    {
+        signing.Setup(s => s.Trusted()).Returns([new() { Name = "desk", Fingerprint = "f1" }, new() { Name = "twin", Fingerprint = "f2" }, new() { Name = "twin", Fingerprint = "f3" }]);
+
+        await Output(["key", "untrust", which], code);
+
+        signing.Verify(s => s.Untrust("f1"), Times.Exactly(code == 0 ? 1 : 0));
+    }
+
+    [Fact]
+    public async Task KeyRename_RenamesTheKey()
+    {
+        signing.Setup(s => s.Trusted()).Returns([new() { Name = "desk", Fingerprint = "f1" }]);
+
+        await Output(["key", "rename", "desk", "office"], 0);
+
+        signing.Verify(s => s.Rename("f1", "office"), Times.Once);
+    }
+
+    [Fact]
+    public async Task Key_WithSomethingElse_IsAUsageError()
+        => Assert.Equal(2, await commandLine.Run(["key", "frobnicate"]));
+
+    [Theory]
+    [InlineData(new[] { "install", "git", "-y" }, null)]
+    [InlineData(new[] { "install", "git", "-y", "--allow-unverified" }, true)]
+    [InlineData(new[] { "reinstall", "git", "--allow-unverified" }, true)]
+    public async Task Install_UnverifiedBundlesAreAcceptedWithoutAskingOnlyWhenAllowed(string[] arguments, bool? accepted)
+    {
+        RunOptions? options = null;
+        engine.Setup(e => e.Install(It.IsAny<IReadOnlyList<string>>(), It.IsAny<RunOptions>(), It.IsAny<CancellationToken>())).Callback<IReadOnlyList<string>, RunOptions, CancellationToken>((_, given, _) => options = given).Returns(Task.CompletedTask);
+        engine.Setup(e => e.Reinstall(It.IsAny<IReadOnlyList<string>>(), It.IsAny<RunOptions>(), It.IsAny<CancellationToken>())).Callback<IReadOnlyList<string>, RunOptions, CancellationToken>((_, given, _) => options = given).Returns(Task.CompletedTask);
+
+        Assert.Equal(0, await commandLine.Run(arguments));
+
+        Assert.Equal(accepted, options!.ConfirmUnverified is { } confirm ? await confirm("?") : null);
+    }
+
+    [Fact]
+    public async Task List_MarksUnverifiedBundlesAndSaysWhy()
+    {
+        engine.Setup(e => e.List()).Returns([new BundleStatus { Name = "git", Description = "Git", Target = "Ubuntu 24.04", Requires = [], State = BundleStanding.Available, FileModified = new DateTime(2026, 10, 30, 9, 19, 0), SignatureWarning = "it is not signed" }]);
+
+        string output = await Output(["list"], 0);
+
+        Assert.Contains("09:19 UNVERIFIED", output);
+        Assert.Contains("WARNING: UNVERIFIED, because it is not signed:", output);
+    }
+
+    private async Task<string> Output(IReadOnlyList<string> arguments, int code)
+    {
+        StringWriter output = new();
+        TextWriter original = Console.Out;
+        Console.SetOut(output);
+        try
+        {
+            Assert.Equal(code, await commandLine.Run(arguments));
+        }
+        finally
+        {
+            Console.SetOut(original);
+        }
+
+        return output.ToString();
+    }
 }
+

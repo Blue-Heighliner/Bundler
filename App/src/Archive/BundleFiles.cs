@@ -15,6 +15,12 @@ internal interface IBundleFiles
     BundleFile? Find(string name);
 
     /// <summary>
+    /// Lists the names that have a bundle file or parts in the Bundles folder, whatever is in them.
+    /// </summary>
+    /// <returns>Each name once, in order.</returns>
+    IReadOnlyList<string> Names();
+
+    /// <summary>
     /// Gives the path of the single file of a bundle, whether it is there or not.
     /// </summary>
     /// <param name="name">The bundle name.</param>
@@ -51,7 +57,7 @@ internal interface IBundleFiles
 }
 
 /// <inheritdoc />
-internal sealed class BundleFiles(IPaths paths) : IBundleFiles
+internal sealed partial class BundleFiles(IPaths paths) : IBundleFiles
 {
     /// <inheritdoc />
     public BundleFile? Find(string name)
@@ -60,6 +66,12 @@ internal sealed class BundleFiles(IPaths paths) : IBundleFiles
         BundleFile? parts = FindParts(name);
         return whole is null ? parts : parts is null ? whole : whole.Modified >= parts.Modified ? whole : parts;
     }
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> Names()
+        => Directory.Exists(paths.Bundles)
+            ? [.. Directory.EnumerateFiles(paths.Bundles).Select(path => AnyBundle().Match(Path.GetFileName(path))).Where(match => match.Success).Select(match => match.Groups["name"].Value).Distinct().Order(StringComparer.Ordinal)]
+            : [];
 
     /// <inheritdoc />
     public string PathFor(string name)
@@ -117,6 +129,9 @@ internal sealed class BundleFiles(IPaths paths) : IBundleFiles
 
         return Find(name)!;
     }
+
+    [GeneratedRegex(@"^(?<name>.+?)\.bundle(\.[0-9]{3,})?\z")]
+    private static partial Regex AnyBundle();
 
     private void Remove(string name)
     {

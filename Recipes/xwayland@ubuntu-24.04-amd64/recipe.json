@@ -1,0 +1,44 @@
+{
+  "name": "xwayland",
+  "description": "Run X11 programs on a Wayland desktop with Xwayland.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 95,
+  "requires": [],
+  "licenses": {
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": "Xwayland",
+      "component": "xwayland",
+      "description": "The X server for Wayland desktops (`xwayland`).",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

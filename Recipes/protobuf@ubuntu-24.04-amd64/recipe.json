@@ -1,0 +1,27 @@
+{
+  "name": "protobuf",
+  "description": "Fast, compact data serialization for C# with Protocol Buffers.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "order": 60,
+  "requires": [
+    "dotnet"
+  ],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt"
+  },
+  "services": [
+    {
+      "service": "protobuf-net",
+      "component": "protobuf-net",
+      "description": "Protocol Buffers serialization for .NET, with protobuf-net.Core.",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

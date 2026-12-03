@@ -1,0 +1,82 @@
+{
+  "name": "gimp",
+  "description": "Retouch photos and make graphics with GIMP.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 86,
+  "requires": [],
+  "licenses": {
+    "BSD-2-Clause": "assets/licenses/BSD-2-Clause.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "CC-BY-SA-3.0": "assets/licenses/CC-BY-SA-3.0.txt",
+    "CC-BY-SA-4.0": "assets/licenses/CC-BY-SA-4.0.txt",
+    "CC0-1.0": "assets/licenses/CC0-1.0.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "GPL-3.0": "assets/licenses/GPL-3.0.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "LGPL-3.0": "assets/licenses/LGPL-3.0.txt",
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": "GIMP",
+      "component": "gimp",
+      "description": "Photo editor and graphics program (gimp and the libgimp libraries).",
+      "licenses": [
+        "GPL-3.0",
+        "LGPL-3.0",
+        "LGPL-2.1",
+        "MIT",
+        "BSD-2-Clause"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "GIMP artwork",
+      "component": "gimp",
+      "description": "Brushes, patterns, icons and other artwork shipped with GIMP (gimp-data).",
+      "licenses": [
+        "GPL-3.0",
+        "CC-BY-SA-4.0",
+        "CC-BY-SA-3.0",
+        "CC0-1.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Libraries",
+      "description": "GEGL, babl, poppler and the other libraries GIMP needs; installed only when missing.",
+      "licenses": [
+        "GPL-2.0",
+        "GPL-3.0",
+        "LGPL-2.1",
+        "LGPL-3.0",
+        "MIT",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use. The license differs per package."
+    }
+  ]
+}

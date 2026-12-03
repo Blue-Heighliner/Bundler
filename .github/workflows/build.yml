@@ -103,10 +103,9 @@ jobs:
 
       - name: Publish executables
         run: |
-          dotnet publish App/App.csproj --configuration Release --runtime win-x64 --output publish/win-x64 -p:RestoreLockedMode=true -p:Version=${{ steps.version.outputs.version }}
           dotnet publish App/App.csproj --configuration Release --runtime linux-x64 --output publish/linux-x64 -p:RestoreLockedMode=true -p:Version=${{ steps.version.outputs.version }}
 
       - name: Upload release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ steps.version.outputs.version }}" "publish/win-x64/Bundler.exe" "publish/linux-x64/Bundler" "THIRD-PARTY-NOTICES.txt"
+        run: gh release upload "${{ steps.version.outputs.version }}" "publish/linux-x64/Bundler" "THIRD-PARTY-NOTICES.txt"

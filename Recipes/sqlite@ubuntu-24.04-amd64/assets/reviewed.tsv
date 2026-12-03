@@ -1,0 +1,8 @@
+# Packages whose license text was read by a person. Columns: package id, license, note.
+SourceGear.sqlite3	SQLite public domain dedication	LICENSE.txt in the package says "SQLite is Public Domain"
+SQLite	SQLite public domain dedication	LICENSE.txt in the package says "SQLite is Public Domain"
+SQLitePCLRaw.lib.e_sqlite3	SQLite public domain dedication	LICENSE.txt in the package says "SQLite is Public Domain"
+Stub.System.Data.SQLite.Core.NetStandard	SQLite public domain dedication	licenseUrl is sqlite.org/copyright.html
+System.Data.SQLite	Public Domain	nuspec copyright field says Public Domain
+System.Data.SQLite.Core	SQLite public domain dedication	licenseUrl is sqlite.org/copyright.html
+sqlite-net-pcl	MIT	LICENSE.txt in the package is the MIT text (Krueger Systems)

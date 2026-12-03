@@ -11,7 +11,7 @@
     <PublishDocumentationFile>false</PublishDocumentationFile>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <OutputType>Exe</OutputType>
-    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64</RuntimeIdentifiers>
     <SelfContained>true</SelfContained>
     <InvariantGlobalization>true</InvariantGlobalization>
     <PublishSingleFile>true</PublishSingleFile>
@@ -27,11 +27,8 @@
 
   <ItemGroup>
     <AvaloniaResource Include="src\Assets\**" />
-    <EmbeddedResource Include="src\Resources\**" LogicalName="Resources/%(RecursiveDir)%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\licenses\reviewed-nuget.tsv" LogicalName="Resources/reviewed-nuget.tsv" />
-    <EmbeddedResource Include="..\licenses\reviewed-python.tsv" LogicalName="Resources/reviewed-python.tsv" />
-    <EmbeddedResource Include="..\Bundles.md" LogicalName="Resources/Bundles.md" />
-    <EmbeddedResource Include="..\licenses\texts\*.txt" LogicalName="Resources/licenses/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\Kits\**\*.cs;..\Kits\**\*.csproj" Exclude="..\Kits\**\bin\**;..\Kits\**\obj\**" LogicalName="Resources/kits/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="src\Scripted\RecipeScripts.props" LogicalName="Resources/recipes/Directory.Build.props" />
   </ItemGroup>
 
   <ItemGroup>

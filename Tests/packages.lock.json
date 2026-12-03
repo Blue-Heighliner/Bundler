@@ -425,6 +425,15 @@
           "Avalonia.Themes.Fluent": "[12.1.4, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.14, )"
         }
+      },
+      "recipekit": {
+        "type": "Project",
+        "dependencies": {
+          "ScriptKit": "[1.0.0, )"
+        }
+      },
+      "scriptkit": {
+        "type": "Project"
       }
     }
   }

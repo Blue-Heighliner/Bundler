@@ -1,0 +1,69 @@
+{
+  "name": "godot",
+  "description": "Make games with the Godot engine and C#.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 70,
+  "requires": [
+    "dotnet"
+  ],
+  "licenses": {
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "MIT": "assets/licenses/MIT.txt"
+  },
+  "services": [
+    {
+      "service": "Godot",
+      "component": "godot",
+      "description": "Game engine and editor, the .NET edition for linux x86_64, with its export templates.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Godot NuGet packages",
+      "component": "godot",
+      "description": "Godot.NET.Sdk, GodotSharp, GodotSharpEditor and Godot.SourceGenerators, added to the offline feed.",
+      "licenses": [
+        "MIT"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Editor libraries",
+      "description": "Needed by the editor (X11, GL, audio, ..., unzip); installed only when missing.",
+      "licenses": [
+        "GPL-2.0",
+        "LGPL-2.1",
+        "MIT",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

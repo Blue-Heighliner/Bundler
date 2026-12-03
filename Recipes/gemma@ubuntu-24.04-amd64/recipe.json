@@ -1,0 +1,27 @@
+{
+  "name": "gemma",
+  "description": "A local AI model for writing code and working on projects, running entirely on this computer.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "order": 30,
+  "requires": [
+    "ollama"
+  ],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt"
+  },
+  "services": [
+    {
+      "service": "Gemma 4 26B-A4B",
+      "component": "gemma",
+      "description": "Large language model (25.2B parameters, Q4_K_M, 18.7 GB, needs Ollama 0.30.9 or newer).",
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "name": "python",
+  "description": "Write and run Python programs with the newest Python, pip and virtual environments, with no network.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "order": 26,
+  "requires": [],
+  "licenses": {
+    "0BSD": "assets/licenses/0BSD.txt",
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-2-Clause": "assets/licenses/BSD-2-Clause.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "bzip2-1.0.6": "assets/licenses/bzip2-1.0.6.txt",
+    "ISC": "assets/licenses/ISC.txt",
+    "MIT": "assets/licenses/MIT.txt",
+    "MPL-2.0": "assets/licenses/MPL-2.0.txt",
+    "PSF-2.0": "assets/licenses/PSF-2.0.txt",
+    "Python-2.0": "assets/licenses/Python-2.0.txt",
+    "Sleepycat": "assets/licenses/Sleepycat.txt",
+    "TCL": "assets/licenses/TCL.txt",
+    "X11": "assets/licenses/X11.txt",
+    "Zlib": "assets/licenses/Zlib.txt"
+  },
+  "services": [
+    {
+      "service": "CPython",
+      "component": "python",
+      "description": "The Python interpreter and its standard library, with the development headers.",
+      "licenses": [
+        "Python-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "pip",
+      "description": "The package installer, with the libraries it carries (CacheControl, certifi, distlib, idna, packaging, platformdirs, Pygments, requests, resolvelib, rich, tomli, truststore, urllib3 and others).",
+      "licenses": [
+        "MIT",
+        "Apache-2.0",
+        "BSD-3-Clause",
+        "BSD-2-Clause",
+        "ISC",
+        "MPL-2.0",
+        "PSF-2.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Libraries built in",
+      "description": "OpenSSL 3, SQLite, zlib, bzip2, xz, zstd, libffi, expat, libedit, ncurses, mpdecimal, libuuid, Berkeley DB (for the `dbm` module), Tcl/Tk and the X11 client libraries.",
+      "licenses": [
+        "Apache-2.0",
+        "0BSD",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "MIT",
+        "Sleepycat",
+        "TCL",
+        "X11",
+        "Zlib",
+        "bzip2-1.0.6"
+      ],
+      "usage": "Free use. The Berkeley DB license (Sleepycat) asks for the source of a program that contains it when that program is passed on; nothing is passed on."
+    }
+  ]
+}

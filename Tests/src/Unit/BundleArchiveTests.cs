@@ -4,14 +4,17 @@ public sealed class BundleArchiveTests : IDisposable
 {
     private readonly TempDirectory directory = new();
     private readonly BundleFiles files;
+    private readonly BundleSigning signing;
     private readonly BundleArchive archive;
 
     public BundleArchiveTests()
     {
         Mock<IPaths> paths = new();
         paths.SetupGet(p => p.Bundles).Returns(directory.Combine("bundles"));
+        paths.SetupGet(p => p.Keys).Returns(directory.Combine("keys"));
         files = new(paths.Object);
-        archive = new(new Hashing(), files);
+        signing = new(paths.Object);
+        archive = new(new Hashing(), files, signing);
     }
 
     public void Dispose()
@@ -175,6 +178,50 @@ public sealed class BundleArchiveTests : IDisposable
         directory.Write("bundles/junk.bundle", "not a tar file");
 
         Assert.Null(archive.ReadInfo(files.Find("junk")!));
+    }
+
+    [Fact]
+    public async Task Pack_SignsTheChecksums()
+    {
+        directory.Write("payload/a.txt", "alpha");
+
+        BundleFile file = await Pack();
+        await archive.Extract(file, directory.Combine("out"));
+
+        Assert.Null(archive.SignatureProblem(file));
+        Assert.Null(archive.SignatureProblem(directory.Combine("out")));
+        Assert.True(archive.IsSignedHere(file));
+        Assert.DoesNotContain("SHA256SUMS.sig", archive.ReadChecksums(file).Keys);
+    }
+
+    [Fact]
+    public async Task SignatureProblem_ChecksumsChangedAfterSigning_IsReported()
+    {
+        directory.Write("payload/a.txt", "alpha");
+        await archive.Extract(await Pack(), directory.Combine("out"));
+        File.AppendAllText(directory.Combine("out", "SHA256SUMS"), "00  ./extra\n");
+
+        Assert.Contains("does not match", archive.SignatureProblem(directory.Combine("out")));
+    }
+
+    [Fact]
+    public async Task SignatureProblem_WithoutASignature_IsReported()
+    {
+        directory.Write("payload/a.txt", "alpha");
+        await archive.Extract(await Pack(), directory.Combine("out"));
+        File.Delete(directory.Combine("out", "SHA256SUMS.sig"));
+
+        Assert.Contains("not signed", archive.SignatureProblem(directory.Combine("out")));
+    }
+
+    [Fact]
+    public async Task Verify_AFileThatTheChecksumsDoNotList_IsReported()
+    {
+        directory.Write("payload/a.txt", "alpha");
+        await archive.Extract(await Pack(), directory.Combine("out"));
+        directory.Write("out/script/.hidden.dll", "added");
+
+        Assert.Equal(["script/.hidden.dll"], await archive.Verify(directory.Combine("out")));
     }
 
     [Fact]

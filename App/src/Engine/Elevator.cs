@@ -35,7 +35,7 @@ internal sealed class Elevator(IMachine machine, IPaths paths, IProcessRunner ru
             new()
             {
                 FileName = prefix[0],
-                Arguments = [.. prefix.Skip(1), "env", .. machine.DisplayEnvironment.Select(pair => $"{pair.Key}={pair.Value}"), .. machine.SelfCommand, .. arguments, "--bundles", paths.Bundles],
+                Arguments = [.. prefix.Skip(1), "env", .. machine.DisplayEnvironment.Select(pair => $"{pair.Key}={pair.Value}"), .. machine.SelfCommand, .. arguments, "--bundles", paths.Bundles, "--recipes", paths.Recipes],
                 Inherit = useTerminal,
                 Check = false,
                 OnLine = useTerminal ? null : line => log.Write(format.Parse(line).Level, format.Parse(line).Text),

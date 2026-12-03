@@ -1,0 +1,52 @@
+{
+  "name": "node",
+  "description": "Run JavaScript programs and manage packages with Node.js and npm.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "order": 27,
+  "requires": [],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "Artistic-2.0": "assets/licenses/Artistic-2.0.txt",
+    "BlueOak-1.0.0": "assets/licenses/BlueOak-1.0.0.txt",
+    "BSD-2-Clause": "assets/licenses/BSD-2-Clause.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "CC0-1.0": "assets/licenses/CC0-1.0.txt",
+    "ISC": "assets/licenses/ISC.txt",
+    "MIT": "assets/licenses/MIT.txt",
+    "Unicode-3.0": "assets/licenses/Unicode-3.0.txt",
+    "Zlib": "assets/licenses/Zlib.txt"
+  },
+  "services": [
+    {
+      "service": "Node.js",
+      "component": "node",
+      "description": "The JavaScript runtime with V8 and the libraries built into it (ICU, OpenSSL, libuv, undici, nghttp2, zlib, brotli, zstd, simdjson and others).",
+      "licenses": [
+        "MIT",
+        "Apache-2.0",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "ISC",
+        "Zlib",
+        "CC0-1.0",
+        "Unicode-3.0",
+        "BlueOak-1.0.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "npm",
+      "description": "The package manager and its `npx` command.",
+      "licenses": [
+        "Artistic-2.0",
+        "MIT",
+        "ISC"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

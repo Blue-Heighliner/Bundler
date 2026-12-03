@@ -1,0 +1,125 @@
+{
+  "name": "blender",
+  "description": "Model, sculpt, texture and animate 3D objects with Blender, and export them for games and apps.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 90,
+  "requires": [],
+  "licenses": {
+    "0BSD": "assets/licenses/0BSD.txt",
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "Arev-Fonts": "assets/licenses/Arev-Fonts.txt",
+    "Bitstream-Vera": "assets/licenses/Bitstream-Vera.txt",
+    "BSD-2-Clause": "assets/licenses/BSD-2-Clause.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "BSL-1.0": "assets/licenses/BSL-1.0.txt",
+    "bzip2-1.0.6": "assets/licenses/bzip2-1.0.6.txt",
+    "FTL": "assets/licenses/FTL.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "GPL-3.0": "assets/licenses/GPL-3.0.txt",
+    "LGPL-2.1": "assets/licenses/LGPL-2.1.txt",
+    "LGPL-3.0": "assets/licenses/LGPL-3.0.txt",
+    "libpng-2.0": "assets/licenses/libpng-2.0.txt",
+    "libtiff": "assets/licenses/libtiff.txt",
+    "MIT": "assets/licenses/MIT.txt",
+    "MIT-Khronos-old": "assets/licenses/MIT-Khronos-old.txt",
+    "MPL-2.0": "assets/licenses/MPL-2.0.txt",
+    "NCSA": "assets/licenses/NCSA.txt",
+    "OFL-1.1": "assets/licenses/OFL-1.1.txt",
+    "Python-2.0": "assets/licenses/Python-2.0.txt",
+    "SGI-B-2.0": "assets/licenses/SGI-B-2.0.txt",
+    "TOST-1.0": "assets/licenses/TOST-1.0.txt",
+    "Zlib": "assets/licenses/Zlib.txt"
+  },
+  "services": [
+    {
+      "service": "Blender",
+      "component": "blender",
+      "description": "3D modeling, sculpting, animation and rendering program.",
+      "licenses": [
+        "GPL-3.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Libraries built into Blender",
+      "component": "blender",
+      "description": "Image, video, geometry, physics and scripting libraries.",
+      "licenses": [
+        "Apache-2.0",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "BSL-1.0",
+        "GPL-2.0",
+        "LGPL-2.1",
+        "LGPL-3.0",
+        "MIT",
+        "MPL-2.0",
+        "NCSA",
+        "Python-2.0",
+        "Zlib"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Smaller library licenses",
+      "component": "blender",
+      "description": "Licenses of smaller libraries and code in Blender (compression, PNG and TIFF, FreeType, OpenGL headers and others).",
+      "licenses": [
+        "0BSD",
+        "bzip2-1.0.6",
+        "FTL",
+        "libpng-2.0",
+        "libtiff",
+        "MIT-Khronos-old",
+        "SGI-B-2.0",
+        "TOST-1.0"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Fonts",
+      "component": "blender",
+      "description": "The fonts of Blender's interface and text objects.",
+      "licenses": [
+        "OFL-1.1",
+        "Bitstream-Vera",
+        "Arev-Fonts"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Support libraries",
+      "description": "X11, OpenGL, Wayland and other system libraries the program needs, and xz to unpack it; installed only when missing.",
+      "licenses": [
+        "GPL-2.0",
+        "LGPL-2.1",
+        "MIT",
+        "BSD-3-Clause"
+      ],
+      "usage": "Free use. The license differs per package."
+    }
+  ]
+}

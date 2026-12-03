@@ -20,7 +20,7 @@ internal interface IMainViewModel : INotifyPropertyChanged
     /// <summary>Gets what the app is doing, for the status bar.</summary>
     string Activity { get; }
 
-    /// <summary>Gets a notice shown above the list when the app cannot do its work here, or empty.</summary>
+    /// <summary>Gets a notice shown above the list when the app cannot do its work here or some bundle files cannot be installed, or empty.</summary>
     string Notice { get; }
 
     /// <summary>
@@ -100,16 +100,23 @@ internal interface IMainViewModel : INotifyPropertyChanged
     /// Stops the work that is running.
     /// </summary>
     void Cancel();
+
+    /// <summary>
+    /// Shows the window of trusted keys and reloads the list when it is closed. Does nothing while an action runs.
+    /// </summary>
+    /// <returns>A task that completes when the window is closed.</returns>
+    Task ManageKeys();
 }
 
 /// <inheritdoc cref="IMainViewModel" />
-internal sealed class MainViewModel(IBundleEngine engine, IMachine machine, IBundleServices services, IByteSizes sizes, IObservableLog log, IDialogs dialogs, IUiDispatcher dispatcher) : ViewModelBase, IMainViewModel
+internal sealed class MainViewModel(IBundleEngine engine, IKeysViewModel keys, IMachine machine, IBundleServices services, IByteSizes sizes, IObservableLog log, IDialogs dialogs, IUiDispatcher dispatcher) : ViewModelBase, IMainViewModel
 {
     private readonly int maxLines = 5000;
     private CancellationTokenSource? cancellation;
     private BundleRowViewModel? current;
     private string activity = "Ready";
     private string maxSize = string.Empty;
+    private string unusable = string.Empty;
     private bool busy;
 
     /// <inheritdoc />
@@ -142,7 +149,7 @@ internal sealed class MainViewModel(IBundleEngine engine, IMachine machine, IBun
     }
 
     /// <inheritdoc />
-    public string Notice => machine.IsLinux ? string.Empty : "Bundler builds and installs bundles on Ubuntu Linux only. This window can only show the list here.";
+    public string Notice => machine.DebianProblem is string problem ? $"Bundler builds and installs bundles on Debian-based Linux only: {problem}. This window can only show the list here." : unusable;
 
     /// <inheritdoc />
     public string MaxSize
@@ -165,7 +172,7 @@ internal sealed class MainViewModel(IBundleEngine engine, IMachine machine, IBun
     }
 
     /// <inheritdoc />
-    public bool CanBuild => !busy && machine.IsLinux && Selected().Count > 0;
+    public bool CanBuild => !busy && machine.DebianProblem is null && Selected().Count > 0;
 
     /// <inheritdoc />
     public bool CanInstall => CanBuild;
@@ -186,9 +193,11 @@ internal sealed class MainViewModel(IBundleEngine engine, IMachine machine, IBun
         HashSet<string> ticked = Bundles.Where(row => row.IsSelected).Select(row => row.Name).ToHashSet();
         string? shown = current?.Name;
         IReadOnlyList<BundleStatus> statuses;
+        IReadOnlyList<UnusableFile> files;
         try
         {
             statuses = await Task.Run(engine.List);
+            files = await Task.Run(engine.Unusable);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -196,6 +205,8 @@ internal sealed class MainViewModel(IBundleEngine engine, IMachine machine, IBun
             return;
         }
 
+        unusable = Describe(files);
+        Raise(nameof(Notice));
         foreach (BundleRowViewModel row in Bundles)
         {
             row.PropertyChanged -= OnRowChanged;
@@ -219,7 +230,7 @@ internal sealed class MainViewModel(IBundleEngine engine, IMachine machine, IBun
 
     /// <inheritdoc />
     public Task ShowLicense(LicenseLink link)
-        => dialogs.ShowLicenses(link.Service, link.All, link.Id);
+        => dialogs.ShowLicenses(link.Service, link.All, link.Id, link.Texts);
 
     /// <inheritdoc />
     public void SelectAll(bool selected)
@@ -293,6 +304,25 @@ internal sealed class MainViewModel(IBundleEngine engine, IMachine machine, IBun
     public void Cancel()
         => cancellation?.Cancel();
 
+    /// <inheritdoc />
+    public async Task ManageKeys()
+    {
+        if (!busy)
+        {
+            await dialogs.ShowKeys(keys);
+            await Refresh();
+        }
+    }
+
+    private string Describe(IReadOnlyList<UnusableFile> files)
+        => string.Join('\n', files.GroupBy(file => file.Reason).Select(group =>
+        {
+            int shown = 3;
+            string names = string.Join(", ", group.Take(shown).Select(file => file.File));
+            string more = group.Count() > shown ? $" and {group.Count() - shown} more" : string.Empty;
+            return $"Cannot be installed: {names}{more} ({group.Key}).";
+        }));
+
     private List<string> Selected()
         => Bundles.Where(row => row.IsSelected).Select(row => row.Name).ToList();
 
@@ -310,6 +340,7 @@ internal sealed class MainViewModel(IBundleEngine engine, IMachine machine, IBun
             }
 
             await Task.Run(() => work(source.Token));
+
             log.Step($"{title} finished");
         }
         catch (OperationCanceledException)
@@ -331,13 +362,31 @@ internal sealed class MainViewModel(IBundleEngine engine, IMachine machine, IBun
 
     private Task Change(string command, List<string> names, CancellationToken token)
     {
-        RunOptions options = new();
+        RunOptions options = new() { ConfirmUnverified = AskRisk };
         return command switch
         {
             "install" => engine.Install(names, options, token),
             "reinstall" => engine.Reinstall(names, options, token),
             _ => engine.Uninstall(names, options, token),
         };
+    }
+
+    // The engine asks from a background thread, and a window can only be opened on the UI thread.
+    private Task<bool> AskRisk(string question)
+    {
+        TaskCompletionSource<bool> answer = new();
+        dispatcher.Post(async () =>
+        {
+            try
+            {
+                answer.SetResult(await dialogs.ConfirmRisk(question));
+            }
+            catch (Exception exception)
+            {
+                answer.SetException(exception);
+            }
+        });
+        return answer.Task;
     }
 
     private void OnWritten(LogLine line)

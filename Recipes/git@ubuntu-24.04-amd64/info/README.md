@@ -1,0 +1,1 @@
+`repository-keys.gpg` holds the Ubuntu archive keys and the signing key of the git-core PPA (fingerprint F911AB184317630C59970973E363C90F8F1B6217, fetched from keyserver.ubuntu.com for the fingerprint Launchpad names for the PPA).

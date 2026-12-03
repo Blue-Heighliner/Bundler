@@ -1,0 +1,85 @@
+{
+  "name": "libre-office",
+  "description": "Write documents, spreadsheets, presentations, drawings, formulas and databases with LibreOffice.",
+  "system": {
+    "distribution": "ubuntu",
+    "release": "24.04",
+    "architecture": "amd64"
+  },
+  "baseline": {
+    "id": "ubuntu-24.04.5-desktop-amd64",
+    "sources": [
+      {
+        "uri": "http://us.archive.ubuntu.com/ubuntu",
+        "suites": [
+          "noble",
+          "noble-updates",
+          "noble-security"
+        ],
+        "components": [
+          "main",
+          "restricted",
+          "universe",
+          "multiverse"
+        ]
+      }
+    ]
+  },
+  "order": 88,
+  "requires": [],
+  "licenses": {
+    "Apache-2.0": "assets/licenses/Apache-2.0.txt",
+    "BSD-2-Clause": "assets/licenses/BSD-2-Clause.txt",
+    "BSD-3-Clause": "assets/licenses/BSD-3-Clause.txt",
+    "CC-BY-SA-3.0": "assets/licenses/CC-BY-SA-3.0.txt",
+    "CC0-1.0": "assets/licenses/CC0-1.0.txt",
+    "GPL-2.0": "assets/licenses/GPL-2.0.txt",
+    "GPL-3.0": "assets/licenses/GPL-3.0.txt",
+    "IDPL-1.0": "assets/licenses/IDPL-1.0.txt",
+    "IPL-1.0": "assets/licenses/IPL-1.0.txt",
+    "LGPL-3.0": "assets/licenses/LGPL-3.0.txt",
+    "MIT": "assets/licenses/MIT.txt",
+    "MPL-2.0": "assets/licenses/MPL-2.0.txt",
+    "Unlicense": "assets/licenses/Unlicense.txt"
+  },
+  "services": [
+    {
+      "service": "LibreOffice",
+      "component": "libreoffice-writer",
+      "description": "Writer, Calc, Impress, Draw, Math and Base (`libreoffice-writer`, `-calc`, `-impress`, `-draw`, `-math`, `-base`) and the parts they share.",
+      "licenses": [
+        "MPL-2.0",
+        "LGPL-3.0",
+        "GPL-3.0",
+        "GPL-2.0",
+        "MIT",
+        "Apache-2.0",
+        "BSD-3-Clause",
+        "BSD-2-Clause",
+        "CC0-1.0",
+        "CC-BY-SA-3.0"
+      ],
+      "usage": "Free use. The license differs per file; the main license is MPL-2.0."
+    },
+    {
+      "service": "Firebird embedded",
+      "description": "Base's database engine (`libreoffice-sdbc-firebird`, `firebird3.0-server-core`, `libfbclient2`, `libtommath1`).",
+      "licenses": [
+        "IDPL-1.0",
+        "IPL-1.0",
+        "Unlicense"
+      ],
+      "usage": "Free use."
+    },
+    {
+      "service": "Python macros and grammar checker",
+      "description": "`libreoffice-script-provider-python` and `libreoffice-lightproof-en`.",
+      "licenses": [
+        "MPL-2.0",
+        "LGPL-3.0",
+        "GPL-3.0"
+      ],
+      "usage": "Free use."
+    }
+  ]
+}

@@ -14,7 +14,13 @@ internal sealed class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        (string? bundles, string[] rest) = SplitBundles(args);
+        if (args is ["run-script", .. string[] script])
+        {
+            return new ScriptMode(Console.Out).Run(script);
+        }
+
+        (string? bundles, string[] others) = SplitOption(args, "--bundles");
+        (string? recipes, string[] rest) = SplitOption(others, "--recipes");
         using CancellationTokenSource cancel = new();
         Console.CancelKeyPress += (_, eventArgs) =>
         {
@@ -22,7 +28,7 @@ internal sealed class Program
             cancel.Cancel();
         };
 
-        using ServiceProvider services = new ServiceCollection().AddBundler(provider => new ConsoleLog(provider.GetRequiredService<ILogFormat>()), bundles).BuildServiceProvider();
+        using ServiceProvider services = new ServiceCollection().AddBundler(provider => new ConsoleLog(provider.GetRequiredService<ILogFormat>()), bundles, recipes).BuildServiceProvider();
         IMachine machine = services.GetRequiredService<IMachine>();
         if (machine.IsLinux && !machine.IsPrivileged)
         {
@@ -33,7 +39,8 @@ internal sealed class Program
         {
             try
             {
-                return BuildAvaloniaApp(services.GetRequiredService<IPaths>().Bundles).StartWithClassicDesktopLifetime(rest);
+                IPaths paths = services.GetRequiredService<IPaths>();
+                return BuildAvaloniaApp(paths.Bundles, paths.Recipes).StartWithClassicDesktopLifetime(rest);
             }
             catch (Exception exception) when (exception.Message.Contains("XOpenDisplay", StringComparison.Ordinal))
             {
@@ -49,16 +56,17 @@ internal sealed class Program
     /// Builds the Avalonia configuration. Also used by the headless tests.
     /// </summary>
     /// <param name="bundles">The folder with the bundle files, or <see langword="null" /> for <c>Bundles</c> next to the executable.</param>
+    /// <param name="recipes">The folder with the bundle recipes, or <see langword="null" /> for <c>Recipes</c> next to the executable.</param>
     /// <returns>The configured app builder.</returns>
-    public static AppBuilder BuildAvaloniaApp(string? bundles = null)
-        => AppBuilder.Configure(() => new App { BundlesDirectory = bundles })
+    public static AppBuilder BuildAvaloniaApp(string? bundles = null, string? recipes = null)
+        => AppBuilder.Configure(() => new App { BundlesDirectory = bundles, RecipesDirectory = recipes })
             .UsePlatformDetect()
             .WithInterFont()
             .LogToTrace();
 
-    private static (string? Bundles, string[] Remaining) SplitBundles(string[] args)
+    private static (string? Value, string[] Remaining) SplitOption(string[] args, string option)
     {
-        int index = Array.IndexOf(args, "--bundles");
+        int index = Array.IndexOf(args, option);
         return index >= 0 && index + 1 < args.Length ? (args[index + 1], [.. args.Take(index), .. args.Skip(index + 2)]) : (null, args);
     }
 
