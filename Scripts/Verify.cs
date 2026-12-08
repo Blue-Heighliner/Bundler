@@ -78,7 +78,19 @@ List<string> Needs(string name)
 }
 
 List<string> asked = arguments.Count > 0 ? arguments : [.. recipes.Select(recipe => recipe.Name)];
-HashSet<string> wanted = [.. asked.SelectMany(name => (string[])[name, .. checkNeeds.GetValueOrDefault(name) ?? []]).SelectMany(name => (string[])[.. Needs(name), name])];
+HashSet<string> wanted = [];
+Queue<string> pending = new(asked);
+while (pending.TryDequeue(out string? next))
+{
+    if (wanted.Add(next))
+    {
+        foreach (string more in byName[next].Requires.Concat(checkNeeds.GetValueOrDefault(next) ?? []))
+        {
+            pending.Enqueue(more);
+        }
+    }
+}
+
 List<Recipe> selected = [.. recipes.Where(recipe => wanted.Contains(recipe.Name))];
 
 string[] FilesOf(string id)
